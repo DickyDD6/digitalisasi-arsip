@@ -1,20 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Bell,
-  CheckCircle2,
-  AlertCircle,
-  Info,
-  AlertTriangle,
-  CheckCheck,
   Check,
-  Trash2,
-  ExternalLink,
-  Loader2,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  Loader2,
+  Search,
+  Trash2,
 } from "lucide-react";
 import {
   Card,
@@ -28,86 +25,43 @@ import { Input } from "@repo/ui/input";
 import { Badge } from "@repo/ui/badge";
 import { toast } from "sonner";
 import { notificationQueries } from "@/features/notifications/queries/notifications.queries";
-import {
-  notificationsService,
-  type NotificationItem,
-  type NotificationType,
-} from "@/features/notifications/services/notifications.service";
+import { notificationsService } from "@/features/notifications/services/notifications.service";
 import { formatRelativeTime } from "@/features/notifications/lib/relative-time";
+import {
+  NOTIFICATION_BADGE_CLASSES,
+  NOTIFICATION_LABELS,
+  NotificationIcon,
+} from "@/features/notifications/lib/notification-visuals";
 
 const PER_PAGE = 10;
 
-const TYPE_FILTERS: Array<{ value: "all" | NotificationType; label: string }> = [
-  { value: "all", label: "Semua" },
-  { value: "info", label: "Info" },
-  { value: "success", label: "Sukses" },
-  { value: "warning", label: "Peringatan" },
-  { value: "danger", label: "Bahaya" },
-];
-
-const typeIcon = (type: NotificationType) => {
-  if (type === "danger") {
-    return <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />;
-  }
-
-  if (type === "warning") {
-    return <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />;
-  }
-
-  if (type === "success") {
-    return (
-      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-    );
-  }
-
-  return <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />;
-};
-
-const typeBadge = (type: NotificationType) => {
-  if (type === "danger") {
-    return "bg-rose-100 text-rose-700 border-rose-200";
-  }
-
-  if (type === "warning") {
-    return "bg-amber-100 text-amber-700 border-amber-200";
-  }
-
-  if (type === "success") {
-    return "bg-emerald-100 text-emerald-700 border-emerald-200";
-  }
-
-  return "bg-blue-100 text-blue-700 border-blue-200";
-};
-
-const typeLabel = (type: NotificationType) => {
-  if (type === "danger") return "Bahaya";
-  if (type === "warning") return "Peringatan";
-  if (type === "success") return "Sukses";
-  return "Info";
-};
-
 export default function NotificationsPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
   const [activeTab, setActiveTab] = useState<"all" | "unread">("all");
-  const [activeType, setActiveType] = useState<"all" | NotificationType>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const listQuery = useQuery(
-    notificationQueries.list(page, PER_PAGE, activeTab === "unread"),
+    notificationQueries.list(page, PER_PAGE, activeTab === "unread", search),
   );
 
-  const notifications = useMemo(
-    () => listQuery.data?.data ?? [],
-    [listQuery.data],
-  );
+  const notifications = listQuery.data?.data ?? [];
   const meta = listQuery.data?.meta;
-  const unreadCount = meta?.unread_count ?? 0;
 
-  const invalidateNotifications = () => {
+  const invalidateNotifications = () =>
     queryClient.invalidateQueries({ queryKey: notificationQueries.all });
-  };
 
   const markAsRead = useMutation({
     mutationFn: (id: string) => notificationsService.markAsRead(id),
@@ -133,32 +87,6 @@ export default function NotificationsPage() {
     onError: () => toast.error("Gagal menghapus notifikasi."),
   });
 
-  const filteredNotifications = useMemo(() => {
-    return notifications.filter((item: NotificationItem) => {
-      if (activeType !== "all" && item.type !== activeType) return false;
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesTitle = item.title.toLowerCase().includes(q);
-        const matchesMessage = item.message.toLowerCase().includes(q);
-        if (!matchesTitle && !matchesMessage) return false;
-      }
-
-      return true;
-    });
-  }, [notifications, activeType, searchQuery]);
-
-  const warningCount = notifications.filter(
-    (item) => item.type === "warning" || item.type === "danger",
-  ).length;
-
-  const latestNotification = notifications[0];
-
-  const handleTabChange = (tab: "all" | "unread") => {
-    setActiveTab(tab);
-    setPage(1);
-  };
-
   return (
     <div className="flex flex-col gap-6 w-full pb-10">
       <Card className="border border-border/60 bg-card/90 shadow-sm backdrop-blur">
@@ -174,7 +102,7 @@ export default function NotificationsPage() {
             </div>
             <Button
               onClick={() => markAllAsRead.mutate()}
-              disabled={markAllAsRead.isPending || unreadCount === 0}
+              disabled={markAllAsRead.isPending || (meta?.unread_count ?? 0) === 0}
               className="bg-[#F54A00] hover:bg-[#d64100] text-white shadow-sm font-medium gap-2 self-start md:self-auto"
             >
               {markAllAsRead.isPending ? (
@@ -188,112 +116,43 @@ export default function NotificationsPage() {
         </CardHeader>
       </Card>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="border border-border/60 bg-card shadow-sm p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground font-normal">
-                Total Notifikasi
-              </p>
-              <p className="text-2xl font-semibold tracking-tight text-[#155DFC]">
-                {meta?.total ?? 0}
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-[#DBEAFE] text-[#155DFC] dark:bg-blue-950 dark:text-blue-300 flex items-center justify-center shrink-0">
-              <Bell className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="border border-border/60 bg-card shadow-sm p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground font-normal">
-                Belum Dibaca
-              </p>
-              <p className="text-2xl font-semibold tracking-tight text-[#F54A00]">
-                {unreadCount}
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-[#FFEDD4] text-[#F54A00] dark:bg-orange-950 dark:text-orange-300 flex items-center justify-center shrink-0">
-              <Info className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="border border-border/60 bg-card shadow-sm p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground font-normal">
-                Perlu Perhatian
-              </p>
-              <p className="text-2xl font-semibold tracking-tight text-[#E7000B]">
-                {warningCount}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                {latestNotification
-                  ? `Terakhir: ${formatRelativeTime(latestNotification.created_at)}`
-                  : "Belum ada notifikasi"}
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-[#FFE2E2] text-[#E7000B] dark:bg-rose-950 dark:text-rose-300 flex items-center justify-center shrink-0">
-              <AlertCircle className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      <div className="space-y-3">
-        <div className="relative">
-          <Input
-            placeholder="Cari notifikasi di halaman ini..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-10 text-xs rounded-xl border-border/60"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {TYPE_FILTERS.map((filter) => (
-            <Button
-              key={filter.value}
-              variant={activeType === filter.value ? "default" : "outline"}
-              size="sm"
-              onClick={() => setActiveType(filter.value)}
-              className={
-                activeType === filter.value
-                  ? "h-8 text-xs rounded-xl bg-[#F54A00] text-white font-medium"
-                  : "h-8 text-xs rounded-xl bg-card border-border/60 font-normal text-muted-foreground hover:text-foreground"
-              }
-            >
-              {filter.label}
-            </Button>
-          ))}
-        </div>
+      <div className="relative">
+        <Search className="w-4 h-4 absolute left-3.5 top-3 text-muted-foreground" />
+        <Input
+          placeholder="Cari notifikasi (judul atau pesan)..."
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          className="pl-10 h-10 text-xs rounded-xl border-border/60"
+        />
       </div>
 
       <Card className="border border-border/60 bg-card shadow-sm overflow-hidden">
         <div className="grid grid-cols-2 border-b border-border/60 bg-muted/40">
-          <button
-            onClick={() => handleTabChange("all")}
-            className={`py-3.5 text-xs font-semibold text-center transition-colors border-b-2 ${
-              activeTab === "all"
-                ? "border-[#F54A00] text-[#F54A00] bg-card"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Semua ({meta?.total ?? 0})
-          </button>
-          <button
-            onClick={() => handleTabChange("unread")}
-            className={`py-3.5 text-xs font-semibold text-center transition-colors border-b-2 ${
-              activeTab === "unread"
-                ? "border-[#F54A00] text-[#F54A00] bg-card"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Belum Dibaca ({unreadCount})
-          </button>
+          {(
+            [
+              { value: "all", label: "Semua", count: meta?.total ?? 0 },
+              {
+                value: "unread",
+                label: "Belum Dibaca",
+                count: meta?.unread_count ?? 0,
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.value}
+              onClick={() => {
+                setActiveTab(tab.value);
+                setPage(1);
+              }}
+              className={`py-3.5 text-xs font-semibold text-center transition-colors border-b-2 ${
+                activeTab === tab.value
+                  ? "border-[#F54A00] text-[#F54A00] bg-card"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          ))}
         </div>
 
         <CardContent className="p-0 divide-y divide-border/60">
@@ -306,98 +165,99 @@ export default function NotificationsPage() {
             <div className="p-10 text-center text-xs text-rose-600">
               Gagal memuat notifikasi. Coba muat ulang halaman.
             </div>
-          ) : filteredNotifications.length > 0 ? (
-            filteredNotifications.map((item) => {
-              const isRead = item.read_at !== null;
+          ) : notifications.length > 0 ? (
+            notifications.map((item) => (
+              <div
+                key={item.id}
+                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                  item.read_at ? "bg-card opacity-75" : "bg-muted/30"
+                }`}
+              >
+                <div className="flex items-start gap-3.5">
+                  <NotificationIcon
+                    type={item.type}
+                    className="w-5 h-5 shrink-0 mt-0.5"
+                  />
 
-              return (
-                <div
-                  key={item.id}
-                  className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
-                    isRead ? "bg-card opacity-75" : "bg-muted/30"
-                  }`}
-                >
-                  <div className="flex items-start gap-3.5">
-                    {typeIcon(item.type)}
-
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-sm font-semibold text-foreground">
-                          {item.title}
-                        </h4>
-                        {!isRead && (
-                          <span className="w-2 h-2 rounded-full bg-rose-600 inline-block" />
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {item.message}
-                      </p>
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground pt-1 flex-wrap">
-                        <span>{formatRelativeTime(item.created_at)}</span>
-                        {!isRead && (
-                          <>
-                            <span>•</span>
-                            <Button
-                              variant="link"
-                              size="sm"
-                              disabled={markAsRead.isPending}
-                              onClick={() => markAsRead.mutate(item.id)}
-                              className="h-auto p-0 text-[11px] text-[#F54A00] font-medium"
-                            >
-                              <Check className="w-3 h-3 mr-1" />
-                              Tandai Sudah Dibaca
-                            </Button>
-                          </>
-                        )}
-                        {item.action_url && (
-                          <>
-                            <span>•</span>
-                            <Button
-                              variant="link"
-                              size="sm"
-                              onClick={() => {
-                                if (!isRead) markAsRead.mutate(item.id);
-                                window.location.assign(item.action_url as string);
-                              }}
-                              className="h-auto p-0 text-[11px] text-[#155DFC] font-medium"
-                            >
-                              <ExternalLink className="w-3 h-3 mr-1" />
-                              Buka
-                            </Button>
-                          </>
-                        )}
-                        <span>•</span>
-                        <Button
-                          variant="link"
-                          size="sm"
-                          disabled={deleteNotification.isPending}
-                          onClick={() => deleteNotification.mutate(item.id)}
-                          className="h-auto p-0 text-[11px] text-rose-600 font-medium"
-                        >
-                          <Trash2 className="w-3 h-3 mr-1" />
-                          Hapus
-                        </Button>
-                      </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-semibold text-foreground">
+                        {item.title}
+                      </h4>
+                      {!item.read_at && (
+                        <span className="w-2 h-2 rounded-full bg-rose-600 inline-block" />
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {item.message}
+                    </p>
+                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground pt-1 flex-wrap">
+                      <span>{formatRelativeTime(item.created_at)}</span>
+                      {!item.read_at && (
+                        <>
+                          <span>•</span>
+                          <Button
+                            variant="link"
+                            size="sm"
+                            disabled={markAsRead.isPending}
+                            onClick={() => markAsRead.mutate(item.id)}
+                            className="h-auto p-0 text-[11px] text-[#F54A00] font-medium"
+                          >
+                            <Check className="w-3 h-3 mr-1" />
+                            Tandai Sudah Dibaca
+                          </Button>
+                        </>
+                      )}
+                      {item.action_url && (
+                        <>
+                          <span>•</span>
+                          <Button
+                            variant="link"
+                            size="sm"
+                            onClick={() => {
+                              if (!item.read_at) markAsRead.mutate(item.id);
+                              router.push(item.action_url as string);
+                            }}
+                            className="h-auto p-0 text-[11px] text-[#155DFC] font-medium"
+                          >
+                            <ExternalLink className="w-3 h-3 mr-1" />
+                            Buka
+                          </Button>
+                        </>
+                      )}
+                      <span>•</span>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        disabled={deleteNotification.isPending}
+                        onClick={() => deleteNotification.mutate(item.id)}
+                        className="h-auto p-0 text-[11px] text-rose-600 font-medium"
+                      >
+                        <Trash2 className="w-3 h-3 mr-1" />
+                        Hapus
+                      </Button>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 self-end sm:self-center">
-                    <Badge
-                      variant="secondary"
-                      className={`text-[11px] ${typeBadge(item.type)}`}
-                    >
-                      {typeLabel(item.type)}
-                    </Badge>
-                  </div>
                 </div>
-              );
-            })
+
+                <Badge
+                  variant="secondary"
+                  className={`text-[11px] ${NOTIFICATION_BADGE_CLASSES[item.type]}`}
+                >
+                  {NOTIFICATION_LABELS[item.type]}
+                </Badge>
+              </div>
+            ))
           ) : (
             <div className="p-12 text-center text-xs text-muted-foreground space-y-1">
               <p className="font-medium text-foreground">
                 Tidak ada notifikasi
               </p>
-              <p>Tidak ada notifikasi yang sesuai dengan filter saat ini.</p>
+              <p>
+                {search
+                  ? `Tidak ada notifikasi yang cocok dengan "${search}".`
+                  : "Belum ada notifikasi untuk akun Anda."}
+              </p>
             </div>
           )}
         </CardContent>

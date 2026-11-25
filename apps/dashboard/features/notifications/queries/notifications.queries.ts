@@ -3,11 +3,23 @@ import { notificationsService } from "../services/notifications.service";
 
 export const notificationQueries = {
   all: ["notifications"] as const,
-  list: (page = 1, perPage = 10, unreadOnly = false) =>
+  list: (page = 1, perPage = 10, unreadOnly = false, search = "") =>
     queryOptions({
-      queryKey: [...notificationQueries.all, "list", page, perPage, unreadOnly],
+      queryKey: [
+        ...notificationQueries.all,
+        "list",
+        page,
+        perPage,
+        unreadOnly,
+        search,
+      ],
       queryFn: () =>
-        notificationsService.getNotifications({ page, perPage, unreadOnly }),
+        notificationsService.getNotifications({
+          page,
+          perPage,
+          unreadOnly,
+          search,
+        }),
       staleTime: 1000 * 15,
     }),
   unreadCount: () =>

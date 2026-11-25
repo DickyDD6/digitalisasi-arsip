@@ -28,6 +28,7 @@ export interface FetchNotificationsParams {
   page?: number;
   perPage?: number;
   unreadOnly?: boolean;
+  search?: string;
 }
 
 export const notificationsService = {
@@ -41,6 +42,7 @@ export const notificationsService = {
           page: params.page ?? 1,
           per_page: params.perPage ?? 10,
           unread_only: params.unreadOnly ?? false,
+          search: params.search?.trim() || undefined,
         },
       },
     );

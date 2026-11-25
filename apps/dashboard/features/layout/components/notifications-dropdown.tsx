@@ -4,17 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Bell,
-  Check,
-  CheckCircle2,
-  AlertCircle,
-  Info,
-  AlertTriangle,
-  ExternalLink,
-  ChevronRight,
-  Loader2,
-} from "lucide-react";
+import { Bell, Check, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Badge } from "@repo/ui/badge";
 import {
@@ -32,24 +22,7 @@ import {
   type NotificationItem,
 } from "@/features/notifications/services/notifications.service";
 import { formatRelativeTime } from "@/features/notifications/lib/relative-time";
-
-const typeIcon = (type: NotificationItem["type"]) => {
-  if (type === "danger") {
-    return <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />;
-  }
-
-  if (type === "warning") {
-    return <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />;
-  }
-
-  if (type === "success") {
-    return (
-      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-    );
-  }
-
-  return <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />;
-};
+import { NotificationIcon } from "@/features/notifications/lib/notification-visuals";
 
 export function NotificationsDropdown() {
   const router = useRouter();
@@ -62,9 +35,8 @@ export function NotificationsDropdown() {
   const unreadCount =
     unreadCountQuery.data ?? listQuery.data?.meta.unread_count ?? 0;
 
-  const invalidateNotifications = () => {
+  const invalidateNotifications = () =>
     queryClient.invalidateQueries({ queryKey: notificationQueries.all });
-  };
 
   const markAsRead = useMutation({
     mutationFn: (id: string) => notificationsService.markAsRead(id),
@@ -82,11 +54,6 @@ export function NotificationsDropdown() {
     }
 
     router.push(item.action_url ?? "/notifications");
-  };
-
-  const handleMarkAll = (event: React.MouseEvent) => {
-    event.stopPropagation();
-    markAllAsRead.mutate();
   };
 
   return (
@@ -129,7 +96,10 @@ export function NotificationsDropdown() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={handleMarkAll}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  markAllAsRead.mutate();
+                }}
                 disabled={markAllAsRead.isPending}
                 className="text-[11px] h-7 px-2 text-muted-foreground hover:text-foreground"
               >
@@ -156,36 +126,34 @@ export function NotificationsDropdown() {
               Gagal memuat notifikasi.
             </div>
           ) : notifications.length > 0 ? (
-            notifications.map((item) => {
-              const isRead = item.read_at !== null;
+            notifications.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors ${
+                  item.read_at ? "opacity-60" : "bg-muted/30"
+                }`}
+                onClick={() => handleNotificationClick(item)}
+              >
+                <NotificationIcon
+                  type={item.type}
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                />
 
-              return (
-                <DropdownMenuItem
-                  key={item.id}
-                  className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors group ${
-                    isRead ? "opacity-60 bg-transparent" : "bg-muted/30"
-                  }`}
-                  onClick={() => handleNotificationClick(item)}
-                >
-                  {typeIcon(item.type)}
-
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-semibold text-foreground">
-                        {item.title}
-                      </p>
-                      <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                        {formatRelativeTime(item.created_at)}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {item.message}
+                <div className="flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-foreground">
+                      {item.title}
                     </p>
+                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                      {formatRelativeTime(item.created_at)}
+                    </span>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5 opacity-50" />
-                </DropdownMenuItem>
-              );
-            })
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {item.message}
+                  </p>
+                </div>
+              </DropdownMenuItem>
+            ))
           ) : (
             <div className="p-6 text-center text-xs text-muted-foreground">
               Tidak ada notifikasi.
