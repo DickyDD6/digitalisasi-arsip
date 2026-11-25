@@ -1,19 +1,21 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
   CheckCircle2,
   AlertCircle,
-  Clock,
-  Search,
-  CheckCheck,
   Info,
   AlertTriangle,
+  CheckCheck,
+  Check,
+  Trash2,
+  ExternalLink,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import { authQueries } from "@/features/auth/queries/auth.queries";
-import { dashboardQueries } from "@/features/dashboard/queries/dashboard.queries";
 import {
   Card,
   CardContent,
@@ -25,219 +27,140 @@ import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { Badge } from "@repo/ui/badge";
 import { toast } from "sonner";
+import { notificationQueries } from "@/features/notifications/queries/notifications.queries";
+import {
+  notificationsService,
+  type NotificationItem,
+  type NotificationType,
+} from "@/features/notifications/services/notifications.service";
+import { formatRelativeTime } from "@/features/notifications/lib/relative-time";
 
-const READ_NOTIFS_KEY = "digital_archive_read_notifications";
-const DELETED_NOTIFS_KEY = "digital_archive_deleted_notifications";
+const PER_PAGE = 10;
+
+const TYPE_FILTERS: Array<{ value: "all" | NotificationType; label: string }> = [
+  { value: "all", label: "Semua" },
+  { value: "info", label: "Info" },
+  { value: "success", label: "Sukses" },
+  { value: "warning", label: "Peringatan" },
+  { value: "danger", label: "Bahaya" },
+];
+
+const typeIcon = (type: NotificationType) => {
+  if (type === "danger") {
+    return <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />;
+  }
+
+  if (type === "warning") {
+    return <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />;
+  }
+
+  if (type === "success") {
+    return (
+      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+    );
+  }
+
+  return <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />;
+};
+
+const typeBadge = (type: NotificationType) => {
+  if (type === "danger") {
+    return "bg-rose-100 text-rose-700 border-rose-200";
+  }
+
+  if (type === "warning") {
+    return "bg-amber-100 text-amber-700 border-amber-200";
+  }
+
+  if (type === "success") {
+    return "bg-emerald-100 text-emerald-700 border-emerald-200";
+  }
+
+  return "bg-blue-100 text-blue-700 border-blue-200";
+};
+
+const typeLabel = (type: NotificationType) => {
+  if (type === "danger") return "Bahaya";
+  if (type === "warning") return "Peringatan";
+  if (type === "success") return "Sukses";
+  return "Info";
+};
 
 export default function NotificationsPage() {
-  useQuery(authQueries.userMe());
+  const queryClient = useQueryClient();
 
-  const auditQuery = useQuery(dashboardQueries.auditLogStats());
-  const pendingQuery = useQuery(dashboardQueries.pendingDocuments(10, 1));
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState("Semua");
+  const [page, setPage] = useState(1);
   const [activeTab, setActiveTab] = useState<"all" | "unread">("all");
+  const [activeType, setActiveType] = useState<"all" | NotificationType>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const [readIds, setReadIds] = useState<number[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(READ_NOTIFS_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const listQuery = useQuery(
+    notificationQueries.list(page, PER_PAGE, activeTab === "unread"),
+  );
 
-  const [deletedIds, setDeletedIds] = useState<number[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(DELETED_NOTIFS_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const notifications = useMemo(
+    () => listQuery.data?.data ?? [],
+    [listQuery.data],
+  );
+  const meta = listQuery.data?.meta;
+  const unreadCount = meta?.unread_count ?? 0;
 
-  const saveReadIds = (ids: number[]) => {
-    setReadIds(ids);
-    try {
-      localStorage.setItem(READ_NOTIFS_KEY, JSON.stringify(ids));
-    } catch (error) {
-      if (process.env.NODE_ENV !== "production") {
-        console.warn(
-          "Failed to save read notifications to localStorage:",
-          error,
-        );
-      }
-    }
+  const invalidateNotifications = () => {
+    queryClient.invalidateQueries({ queryKey: notificationQueries.all });
   };
 
-  const saveDeletedIds = (ids: number[]) => {
-    setDeletedIds(ids);
-    try {
-      localStorage.setItem(DELETED_NOTIFS_KEY, JSON.stringify(ids));
-    } catch (error) {
-      if (process.env.NODE_ENV !== "production") {
-        console.warn(
-          "Failed to save deleted notifications to localStorage:",
-          error,
-        );
-      }
-    }
-  };
+  const markAsRead = useMutation({
+    mutationFn: (id: string) => notificationsService.markAsRead(id),
+    onSuccess: invalidateNotifications,
+    onError: () => toast.error("Gagal menandai notifikasi sebagai dibaca."),
+  });
 
-  const auditLogs = auditQuery.data?.data?.recent_activities || [];
-  const pendingDocs = pendingQuery.data?.data || [];
+  const markAllAsRead = useMutation({
+    mutationFn: () => notificationsService.markAllAsRead(),
+    onSuccess: () => {
+      invalidateNotifications();
+      toast.success("Semua notifikasi ditandai telah dibaca.");
+    },
+    onError: () => toast.error("Gagal menandai semua notifikasi."),
+  });
 
-  const rawNotifications = useMemo(() => {
-    const list: Array<{
-      id: number;
-      category: "System" | "Upload" | "Verifikasi" | "User" | "Archive";
-      priority: "Penting" | "Sedang" | "Rendah";
-      title: string;
-      message: string;
-      time: string;
-      isToday: boolean;
-      type: "destructive" | "warning" | "success" | "info";
-    }> = [];
-
-    list.push({
-      id: 991,
-      category: "System",
-      priority: "Penting",
-      title: "Sistem Maintenance Terjadwal",
-      message:
-        "Sistem akan mengalami pemeliharaan rutin pada akhir pekan ini pukul 00:00 - 04:00 WIB.",
-      time: "5 Menit yang Lalu",
-      isToday: true,
-      type: "warning",
-    });
-
-    if (pendingDocs.length > 0) {
-      pendingDocs.slice(0, 5).forEach((doc) => {
-        list.push({
-          id: doc.id + 1000,
-          category: "Verifikasi",
-          priority: "Penting",
-          title: "Dokumen Memerlukan Verifikasi",
-          message: `${doc.title || doc.file_name || "Dokumen"} diunggah oleh ${doc.uploader?.name || "Tim Uploader"} menunggu verifikasi QC.`,
-          time: "2 Jam yang Lalu",
-          isToday: true,
-          type: "warning",
-        });
-      });
-    }
-
-    auditLogs.forEach((log, idx) => {
-      const actionStr =
-        typeof log.action === "string"
-          ? log.action
-          : typeof log.action === "object" && log.action?.name
-            ? String(log.action.name)
-            : "";
-
-      const category: "System" | "Upload" | "Verifikasi" | "User" | "Archive" =
-        actionStr.includes("upload")
-          ? "Upload"
-          : actionStr.includes("verify")
-            ? "Verifikasi"
-            : actionStr.includes("user")
-              ? "User"
-              : actionStr.includes("delete") || actionStr.includes("archive")
-                ? "Archive"
-                : "System";
-
-      const priority: "Penting" | "Sedang" | "Rendah" =
-        actionStr.includes("delete") || actionStr.includes("reject")
-          ? "Penting"
-          : actionStr.includes("verify") || actionStr.includes("upload")
-            ? "Sedang"
-            : "Rendah";
-
-      list.push({
-        id: log.id || idx + 100,
-        category,
-        priority,
-        title: log.user?.name
-          ? `Aktivitas ${log.user.name}`
-          : "Aktivitas Sistem",
-        message: log.description || "Aktivitas sistem tercatat.",
-        time: log.date?.time ? `${log.date.time} WIB` : "Hari ini",
-        isToday: true,
-        type:
-          actionStr.includes("reject") || actionStr.includes("delete")
-            ? "destructive"
-            : actionStr.includes("verify")
-              ? "success"
-              : "info",
-      });
-    });
-
-    return list;
-  }, [auditLogs, pendingDocs]);
-
-  const activeList = useMemo(() => {
-    return rawNotifications.filter((n) => !deletedIds.includes(n.id));
-  }, [rawNotifications, deletedIds]);
-
-  const totalCount = activeList.length;
-  const unreadCount = activeList.filter((n) => !readIds.includes(n.id)).length;
-  const highPriorityCount = activeList.filter(
-    (n) => n.priority === "Penting",
-  ).length;
-  const todayCount = activeList.filter((n) => n.isToday).length;
-
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { Semua: totalCount };
-    activeList.forEach((item) => {
-      counts[item.category] = (counts[item.category] || 0) + 1;
-    });
-    return counts;
-  }, [activeList, totalCount]);
+  const deleteNotification = useMutation({
+    mutationFn: (id: string) => notificationsService.deleteNotification(id),
+    onSuccess: () => {
+      invalidateNotifications();
+      toast.success("Notifikasi dihapus.");
+    },
+    onError: () => toast.error("Gagal menghapus notifikasi."),
+  });
 
   const filteredNotifications = useMemo(() => {
-    return activeList.filter((item) => {
-      if (activeTab === "unread" && readIds.includes(item.id)) return false;
-
-      if (activeCategory !== "Semua" && item.category !== activeCategory)
-        return false;
+    return notifications.filter((item: NotificationItem) => {
+      if (activeType !== "all" && item.type !== activeType) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesTitle = item.title.toLowerCase().includes(q);
-        const matchesMsg = item.message.toLowerCase().includes(q);
-        if (!matchesTitle && !matchesMsg) return false;
+        const matchesMessage = item.message.toLowerCase().includes(q);
+        if (!matchesTitle && !matchesMessage) return false;
       }
 
       return true;
     });
-  }, [activeList, readIds, activeTab, activeCategory, searchQuery]);
+  }, [notifications, activeType, searchQuery]);
 
-  const handleMarkAllAsRead = () => {
-    const allIds = Array.from(
-      new Set([...readIds, ...activeList.map((n) => n.id)]),
-    );
-    saveReadIds(allIds);
-    toast.success("Semua notifikasi ditandai telah dibaca.");
-  };
+  const warningCount = notifications.filter(
+    (item) => item.type === "warning" || item.type === "danger",
+  ).length;
 
-  const handleToggleRead = (id: number) => {
-    if (readIds.includes(id)) {
-      saveReadIds(readIds.filter((item) => item !== id));
-    } else {
-      saveReadIds([...readIds, id]);
-    }
-  };
+  const latestNotification = notifications[0];
 
-  const handleDelete = (id: number) => {
-    saveDeletedIds([...deletedIds, id]);
-    toast.success("Notifikasi dihapus.");
+  const handleTabChange = (tab: "all" | "unread") => {
+    setActiveTab(tab);
+    setPage(1);
   };
 
   return (
     <div className="flex flex-col gap-6 w-full pb-10">
-      {/* 1. Header Card */}
       <Card className="border border-border/60 bg-card/90 shadow-sm backdrop-blur">
         <CardHeader className="p-5 sm:p-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -246,23 +169,26 @@ export default function NotificationsPage() {
                 Notifikasi
               </CardTitle>
               <CardDescription className="text-sm text-muted-foreground mt-1">
-                Kelola dan pantau semua notifikasi sistem digital arsip
+                Peringatan sistem dan aktivitas terbaru untuk akun Anda
               </CardDescription>
             </div>
             <Button
-              onClick={handleMarkAllAsRead}
+              onClick={() => markAllAsRead.mutate()}
+              disabled={markAllAsRead.isPending || unreadCount === 0}
               className="bg-[#F54A00] hover:bg-[#d64100] text-white shadow-sm font-medium gap-2 self-start md:self-auto"
             >
-              <CheckCheck className="w-4 h-4" />
+              {markAllAsRead.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCheck className="w-4 h-4" />
+              )}
               Tandai Semua Telah Dibaca
             </Button>
           </div>
         </CardHeader>
       </Card>
 
-      {/* 2. Summary Cards Grid (Matching Figma #1571:11631 screenshot exact design) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total Notifikasi Card */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="border border-border/60 bg-card shadow-sm p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <div className="space-y-1">
@@ -270,7 +196,7 @@ export default function NotificationsPage() {
                 Total Notifikasi
               </p>
               <p className="text-2xl font-semibold tracking-tight text-[#155DFC]">
-                {totalCount}
+                {meta?.total ?? 0}
               </p>
             </div>
             <div className="w-10 h-10 rounded-xl bg-[#DBEAFE] text-[#155DFC] dark:bg-blue-950 dark:text-blue-300 flex items-center justify-center shrink-0">
@@ -279,7 +205,6 @@ export default function NotificationsPage() {
           </div>
         </Card>
 
-        {/* Belum Dibaca Card */}
         <Card className="border border-border/60 bg-card shadow-sm p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <div className="space-y-1">
@@ -296,15 +221,19 @@ export default function NotificationsPage() {
           </div>
         </Card>
 
-        {/* Prioritas Tinggi Card */}
         <Card className="border border-border/60 bg-card shadow-sm p-4 sm:p-5">
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground font-normal">
-                Prioritas Tinggi
+                Perlu Perhatian
               </p>
               <p className="text-2xl font-semibold tracking-tight text-[#E7000B]">
-                {highPriorityCount}
+                {warningCount}
+              </p>
+              <p className="text-[10px] text-muted-foreground">
+                {latestNotification
+                  ? `Terakhir: ${formatRelativeTime(latestNotification.created_at)}`
+                  : "Belum ada notifikasi"}
               </p>
             </div>
             <div className="w-10 h-10 rounded-xl bg-[#FFE2E2] text-[#E7000B] dark:bg-rose-950 dark:text-rose-300 flex items-center justify-center shrink-0">
@@ -312,84 +241,51 @@ export default function NotificationsPage() {
             </div>
           </div>
         </Card>
-
-        {/* Hari Ini Card */}
-        <Card className="border border-border/60 bg-card shadow-sm p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground font-normal">
-                Hari Ini
-              </p>
-              <p className="text-2xl font-semibold tracking-tight text-[#00A63E]">
-                {todayCount}
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-[#DCFCE7] text-[#00A63E] dark:bg-emerald-950 dark:text-emerald-300 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-          </div>
-        </Card>
       </div>
 
-      {/* 3. Search & Category Filter Bar */}
       <div className="space-y-3">
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-3.5 top-3 text-muted-foreground" />
           <Input
-            placeholder="Cari Notifikasi..."
+            placeholder="Cari notifikasi di halaman ini..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 h-10 text-xs rounded-xl border-border/60"
+            className="h-10 text-xs rounded-xl border-border/60"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {["Semua", "System", "Upload", "Verifikasi", "User", "Archive"].map(
-            (cat) => (
-              <Button
-                key={cat}
-                variant={activeCategory === cat ? "default" : "outline"}
-                size="sm"
-                onClick={() => setActiveCategory(cat)}
-                className={
-                  activeCategory === cat
-                    ? "h-8 text-xs rounded-xl bg-[#F54A00] text-white font-medium gap-1.5"
-                    : "h-8 text-xs rounded-xl bg-card border-border/60 font-normal gap-1.5 text-muted-foreground hover:text-foreground"
-                }
-              >
-                {cat}
-                <Badge
-                  variant="secondary"
-                  className={
-                    activeCategory === cat
-                      ? "bg-white/20 text-white text-[10px] px-1.5 py-0"
-                      : "bg-muted text-muted-foreground text-[10px] px-1.5 py-0"
-                  }
-                >
-                  {categoryCounts[cat] || 0}
-                </Badge>
-              </Button>
-            ),
-          )}
+          {TYPE_FILTERS.map((filter) => (
+            <Button
+              key={filter.value}
+              variant={activeType === filter.value ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActiveType(filter.value)}
+              className={
+                activeType === filter.value
+                  ? "h-8 text-xs rounded-xl bg-[#F54A00] text-white font-medium"
+                  : "h-8 text-xs rounded-xl bg-card border-border/60 font-normal text-muted-foreground hover:text-foreground"
+              }
+            >
+              {filter.label}
+            </Button>
+          ))}
         </div>
       </div>
 
-      {/* 4. Notifications List Card */}
       <Card className="border border-border/60 bg-card shadow-sm overflow-hidden">
-        {/* Read / Unread Tabs Header */}
         <div className="grid grid-cols-2 border-b border-border/60 bg-muted/40">
           <button
-            onClick={() => setActiveTab("all")}
+            onClick={() => handleTabChange("all")}
             className={`py-3.5 text-xs font-semibold text-center transition-colors border-b-2 ${
               activeTab === "all"
                 ? "border-[#F54A00] text-[#F54A00] bg-card"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
-            Semua ({totalCount})
+            Semua ({meta?.total ?? 0})
           </button>
           <button
-            onClick={() => setActiveTab("unread")}
+            onClick={() => handleTabChange("unread")}
             className={`py-3.5 text-xs font-semibold text-center transition-colors border-b-2 ${
               activeTab === "unread"
                 ? "border-[#F54A00] text-[#F54A00] bg-card"
@@ -401,9 +297,18 @@ export default function NotificationsPage() {
         </div>
 
         <CardContent className="p-0 divide-y divide-border/60">
-          {filteredNotifications.length > 0 ? (
+          {listQuery.isLoading ? (
+            <div className="p-10 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Memuat notifikasi...
+            </div>
+          ) : listQuery.isError ? (
+            <div className="p-10 text-center text-xs text-rose-600">
+              Gagal memuat notifikasi. Coba muat ulang halaman.
+            </div>
+          ) : filteredNotifications.length > 0 ? (
             filteredNotifications.map((item) => {
-              const isRead = readIds.includes(item.id);
+              const isRead = item.read_at !== null;
 
               return (
                 <div
@@ -413,15 +318,7 @@ export default function NotificationsPage() {
                   }`}
                 >
                   <div className="flex items-start gap-3.5">
-                    {item.type === "destructive" ? (
-                      <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
-                    ) : item.type === "warning" ? (
-                      <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                    ) : item.type === "success" ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                    ) : (
-                      <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
-                    )}
+                    {typeIcon(item.type)}
 
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -435,26 +332,49 @@ export default function NotificationsPage() {
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         {item.message}
                       </p>
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground pt-1">
-                        <span>{item.time}</span>
+                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground pt-1 flex-wrap">
+                        <span>{formatRelativeTime(item.created_at)}</span>
+                        {!isRead && (
+                          <>
+                            <span>•</span>
+                            <Button
+                              variant="link"
+                              size="sm"
+                              disabled={markAsRead.isPending}
+                              onClick={() => markAsRead.mutate(item.id)}
+                              className="h-auto p-0 text-[11px] text-[#F54A00] font-medium"
+                            >
+                              <Check className="w-3 h-3 mr-1" />
+                              Tandai Sudah Dibaca
+                            </Button>
+                          </>
+                        )}
+                        {item.action_url && (
+                          <>
+                            <span>•</span>
+                            <Button
+                              variant="link"
+                              size="sm"
+                              onClick={() => {
+                                if (!isRead) markAsRead.mutate(item.id);
+                                window.location.assign(item.action_url as string);
+                              }}
+                              className="h-auto p-0 text-[11px] text-[#155DFC] font-medium"
+                            >
+                              <ExternalLink className="w-3 h-3 mr-1" />
+                              Buka
+                            </Button>
+                          </>
+                        )}
                         <span>•</span>
                         <Button
                           variant="link"
                           size="sm"
-                          onClick={() => handleToggleRead(item.id)}
-                          className="h-auto p-0 text-[11px] text-[#F54A00] font-medium"
-                        >
-                          {isRead
-                            ? "Tandai Belum Dibaca"
-                            : "Tandai Sudah Dibaca"}
-                        </Button>
-                        <span>•</span>
-                        <Button
-                          variant="link"
-                          size="sm"
-                          onClick={() => handleDelete(item.id)}
+                          disabled={deleteNotification.isPending}
+                          onClick={() => deleteNotification.mutate(item.id)}
                           className="h-auto p-0 text-[11px] text-rose-600 font-medium"
                         >
+                          <Trash2 className="w-3 h-3 mr-1" />
                           Hapus
                         </Button>
                       </div>
@@ -464,15 +384,9 @@ export default function NotificationsPage() {
                   <div className="flex items-center gap-2 self-end sm:self-center">
                     <Badge
                       variant="secondary"
-                      className={
-                        item.priority === "Penting"
-                          ? "bg-rose-100 text-rose-700 border-rose-200 text-[11px]"
-                          : item.priority === "Sedang"
-                            ? "bg-amber-100 text-amber-700 border-amber-200 text-[11px]"
-                            : "bg-gray-100 text-gray-700 border-gray-200 text-[11px]"
-                      }
+                      className={`text-[11px] ${typeBadge(item.type)}`}
                     >
-                      {item.priority}
+                      {typeLabel(item.type)}
                     </Badge>
                   </div>
                 </div>
@@ -487,6 +401,36 @@ export default function NotificationsPage() {
             </div>
           )}
         </CardContent>
+
+        {meta && meta.last_page > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 p-3">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="h-8 text-xs gap-1"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Sebelumnya
+            </Button>
+            <span className="text-[11px] text-muted-foreground">
+              Halaman {meta.current_page} dari {meta.last_page}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= meta.last_page}
+              onClick={() =>
+                setPage((current) => Math.min(meta.last_page, current + 1))
+              }
+              className="h-8 text-xs gap-1"
+            >
+              Berikutnya
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        )}
       </Card>
     </div>
   );
