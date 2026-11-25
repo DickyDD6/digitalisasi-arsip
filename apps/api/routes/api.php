@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\DocumentDownloadController;
@@ -44,6 +45,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/statistics', [UserController::class, 'statistics']);
     Route::apiResource('users', UserController::class);
     Route::post('/users/delete-multiple', [UserController::class, 'destroyMultiple']);
+
+    // Backup database & arsip - Only accessible by manager
+    Route::get('/backups', [BackupController::class, 'index']);
+    Route::post('/backups', [BackupController::class, 'store']);
+    Route::get('/backups/{backup}/download', [BackupController::class, 'download']);
 
     // Audit Log / Activity Monitoring (UC-03) - Only accessible by manager
     Route::get('/audit-logs', [AuditLogController::class, 'index']);

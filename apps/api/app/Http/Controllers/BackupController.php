@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\BackupInProgressException;
+use App\Http\Resources\BackupResource;
+use App\Models\Backup;
+use App\Services\BackupService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+
+class BackupController extends Controller
+{
+    public function __construct(private readonly BackupService $backupService)
+    {
+    }
+
+    /**
+     * Riwayat backup beserta konfigurasi backup (Manager only).
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', Backup::class);
+
+        $perPage = min((int) $request->input('per_page', 20), 100);
+        $backups = Backup::with('triggeredBy')->latest()->paginate($perPage);
+
+        return response()->json([
+            'message' => 'Riwayat backup berhasil diambil.',
+            'data' => BackupResource::collection($backups->getCollection()),
+            'meta' => [
+                'current_page' => $backups->currentPage(),
+                'last_page' => $backups->lastPage(),
+                'per_page' => $backups->perPage(),
+                'total' => $backups->total(),
+            ],
+            'settings' => $this->settings(),
+        ], 200);
+    }
+
+    /**
+     * Jalankan backup baru (Manager only).
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $this->authorize('create', Backup::class);
+
+        try {
+            $backup = $this->backupService->run($request->user()->id);
+        } catch (BackupInProgressException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 409);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'message' => 'Backup gagal dijalankan: ' . $e->getMessage(),
+            ], 500);
+        }
+
+        return response()->json([
+            'message' => 'Backup berhasil dibuat.',
+            'data' => new BackupResource($backup->load('triggeredBy')),
+        ], 201);
+    }
+
+    /**
+     * Unduh file dump database dari penyimpanan backup (Manager only).
+     */
+    public function download(Backup $backup): StreamedResponse
+    {
+        $this->authorize('view', $backup);
+
+        $disk = Storage::disk($backup->disk);
+
+        if (! $disk->exists($backup->path)) {
+            abort(404, 'File backup tidak ditemukan di penyimpanan.');
+        }
+
+        return $disk->download($backup->path, $backup->filename . '.sql.gz');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function settings(): array
+    {
+        return [
+            'retention_days' => (int) config('backup.retention_days', 14),
+            'schedule_at' => (string) config('backup.schedule_at', '02:00'),
+            'disk' => $this->backupService->diskName(),
+            'disk_configured' => $this->backupService->isConfigured(),
+            'fallback_mode' => $this->backupService->isFallbackMode(),
+            'backup_bucket' => config(
+                'filesystems.disks.' . $this->backupService->diskName() . '.bucket'
+            ),
+            'include_files' => (bool) config('backup.include_files'),
+            'include_env' => (bool) config('backup.include_env')
+                && filled(config('backup.archive_password')),
+        ];
+    }
+}

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Settings, Bell, HardDrive, Save, CheckCircle2 } from "lucide-react";
 import { authQueries } from "@/features/auth/queries/auth.queries";
+import { BackupPanel } from "@/features/backups/components/backup-panel";
 import {
   Card,
   CardContent,
@@ -337,31 +338,7 @@ export default function SystemSettingPage() {
         {/* Tab 3: System & Backup (Manager Only) */}
         {role === "manager" && (
           <TabsContent value="system" className="mt-4">
-            <Card className="border border-border/60 shadow-sm">
-              <CardHeader className="p-5">
-                <CardTitle className="text-base font-semibold">
-                  Manajemen Backup &amp; Log Sistem
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Ekspor log audit dan konfigurasi server backend
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-5 pt-0 space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Export Log Audit CSV
-                    </p>
-                    <p className="text-muted-foreground">
-                      Unduh log aktivitas sistem terbaru
-                    </p>
-                  </div>
-                  <Button variant="outline" size="sm" className="h-8 text-xs">
-                    Ekspor Log
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+            <BackupPanel />
           </TabsContent>
         )}
       </Tabs>
