@@ -17,7 +17,16 @@ class BackupService
 
     private const LOCK_KEY = 'backup:run';
 
+    private const HEARTBEAT_KEY = 'backup:run:heartbeat';
+
     private const LOCK_TTL = 3600;
+
+    private const HEARTBEAT_EVERY_FILES = 25;
+
+    /**
+     * Penanda pemilik lock pada proses ini (null bila tidak sedang run).
+     */
+    private ?string $lockOwner = null;
 
     public function diskName(): string
     {
@@ -100,30 +109,58 @@ class BackupService
             throw new BackupInProgressException();
         }
 
-        try {
-            // Lock dipegang: tidak ada run aktif, jadi baris "running" yang
-            // melewati batas waktu pasti ditinggalkan proses yang mati.
-            $this->recoverStaleRuns();
+        $activeOwner = Cache::get(self::HEARTBEAT_KEY);
 
+        // Lock bisa kedaluwarsa saat backup besar masih berjalan. Heartbeat
+        // membedakan proses yang masih hidup dari proses yang mati.
+        if (is_string($activeOwner) && $activeOwner !== $lock->owner()) {
+            $lock->release();
+
+            throw new BackupInProgressException();
+        }
+
+        if ($activeOwner === null) {
+            // Tidak ada proses hidup yang memegang lock, jadi semua baris
+            // "running" yang tersisa ditinggalkan proses yang mati.
+            $this->recoverOrphanedRuns();
+        }
+
+        $this->lockOwner = $lock->owner();
+        $this->touchHeartbeat();
+
+        try {
             return $this->performBackup($userId);
         } finally {
+            if (Cache::get(self::HEARTBEAT_KEY) === $this->lockOwner) {
+                Cache::forget(self::HEARTBEAT_KEY);
+            }
+
+            $this->lockOwner = null;
             $lock->release();
         }
     }
 
     /**
-     * Tandai backup yang tertinggal berstatus "running" sebagai gagal.
+     * Segarkan penanda bahwa proses backup ini masih hidup.
      */
-    public function recoverStaleRuns(): int
+    private function touchHeartbeat(): void
     {
-        $minutes = max((int) config('backup.stale_after_minutes', 90), 1);
-        $cutoff = now()->subMinutes($minutes);
+        if ($this->lockOwner !== null) {
+            Cache::put(self::HEARTBEAT_KEY, $this->lockOwner, self::LOCK_TTL);
+        }
+    }
 
+    /**
+     * Tandai semua backup berstatus "running" sebagai gagal.
+     *
+     * Hanya boleh dipanggil saat lock dipegang DAN tidak ada heartbeat proses
+     * lain: pada kondisi itu setiap baris "running" pasti ditinggalkan proses
+     * yang mati di tengah jalan.
+     */
+    public function recoverOrphanedRuns(): int
+    {
         return Backup::query()
             ->where('status', Backup::STATUS_RUNNING)
-            ->where(function ($query) use ($cutoff): void {
-                $query->whereNull('started_at')->orWhere('started_at', '<', $cutoff);
-            })
             ->update([
                 'status' => Backup::STATUS_FAILED,
                 'error_message' => 'Proses backup berhenti sebelum selesai (tidak ada proses aktif).',
@@ -151,6 +188,8 @@ class BackupService
             'started_at' => $startedAt,
             'triggered_by' => $userId,
         ]);
+
+        $this->touchHeartbeat();
 
         $sqlPath = tempnam(sys_get_temp_dir(), 'arsip-sql-');
         $gzPath = tempnam(sys_get_temp_dir(), 'arsip-gz-');
@@ -289,6 +328,8 @@ class BackupService
             }
 
             foreach ($this->listTables($driver, $pdo) as $table) {
+                $this->touchHeartbeat();
+
                 if (in_array($table, $excluded, true)) {
                     continue;
                 }
@@ -504,8 +545,13 @@ class BackupService
         $prefix = $this->pathPrefix() . '/';
 
         $stats = ['copied' => 0, 'skipped' => 0, 'bytes' => 0, 'failed' => 0];
+        $processed = 0;
 
         foreach ($source->allFiles() as $path) {
+            if (++$processed % self::HEARTBEAT_EVERY_FILES === 0) {
+                $this->touchHeartbeat();
+            }
+
             if (str_starts_with($path, $prefix)) {
                 continue;
             }
@@ -554,6 +600,8 @@ class BackupService
      */
     protected function backupEnvironment(string $filename): ?string
     {
+        $this->touchHeartbeat();
+
         if (! config('backup.include_env')) {
             return null;
         }

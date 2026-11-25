@@ -209,30 +209,17 @@ class BackupTest extends TestCase
         $this->actingAs($manager)->postJson('/api/backups')->assertStatus(201);
     }
 
-    public function test_stale_running_backup_is_marked_failed_on_next_run(): void
+    public function test_orphaned_running_backups_are_marked_failed_when_lock_is_acquired(): void
     {
         $manager = User::factory()->create(['role' => 'manager']);
 
-        $stale = Backup::create([
+        $old = Backup::create([
             'filename' => 'backup-2026-01-01-020000',
             'disk' => 'r2_backup',
             'path' => 'backups/db/2026/01/backup-2026-01-01-020000.sql.gz',
             'status' => Backup::STATUS_RUNNING,
             'started_at' => now()->subHours(3),
         ]);
-
-        $this->actingAs($manager)->postJson('/api/backups')->assertStatus(201);
-
-        $stale->refresh();
-
-        $this->assertSame(Backup::STATUS_FAILED, $stale->status);
-        $this->assertNotNull($stale->finished_at);
-        $this->assertNotNull($stale->error_message);
-    }
-
-    public function test_recent_running_backup_is_not_marked_failed(): void
-    {
-        $manager = User::factory()->create(['role' => 'manager']);
 
         $recent = Backup::create([
             'filename' => 'backup-2026-01-01-020500',
@@ -244,7 +231,67 @@ class BackupTest extends TestCase
 
         $this->actingAs($manager)->postJson('/api/backups')->assertStatus(201);
 
-        $this->assertSame(Backup::STATUS_RUNNING, $recent->refresh()->status);
+        foreach ([$old, $recent] as $orphan) {
+            $orphan->refresh();
+
+            $this->assertSame(Backup::STATUS_FAILED, $orphan->status);
+            $this->assertNotNull($orphan->finished_at);
+            $this->assertNotNull($orphan->error_message);
+        }
+    }
+
+    public function test_active_run_is_not_marked_failed_when_its_lock_expired(): void
+    {
+        $manager = User::factory()->create(['role' => 'manager']);
+
+        // Simulasi backup besar: lock sudah kedaluwarsa, tetapi heartbeat
+        // menunjukkan prosesnya masih hidup.
+        Cache::put('backup:run:heartbeat', 'owner-proses-lain', 3600);
+
+        $active = Backup::create([
+            'filename' => 'backup-2026-01-01-040000',
+            'disk' => 'r2_backup',
+            'path' => 'backups/db/2026/01/backup-2026-01-01-040000.sql.gz',
+            'status' => Backup::STATUS_RUNNING,
+            'started_at' => now()->subMinutes(90),
+        ]);
+
+        $this->actingAs($manager)->postJson('/api/backups')->assertStatus(409);
+
+        $this->assertSame(Backup::STATUS_RUNNING, $active->refresh()->status);
+    }
+
+    public function test_heartbeat_is_cleared_after_successful_run(): void
+    {
+        $manager = User::factory()->create(['role' => 'manager']);
+
+        $this->actingAs($manager)->postJson('/api/backups')->assertStatus(201);
+
+        $this->assertFalse(Cache::has('backup:run:heartbeat'));
+    }
+
+    public function test_running_row_is_untouched_while_another_run_holds_the_lock(): void
+    {
+        $manager = User::factory()->create(['role' => 'manager']);
+
+        $active = Backup::create([
+            'filename' => 'backup-2026-01-01-030000',
+            'disk' => 'r2_backup',
+            'path' => 'backups/db/2026/01/backup-2026-01-01-030000.sql.gz',
+            'status' => Backup::STATUS_RUNNING,
+            'started_at' => now(),
+        ]);
+
+        $lock = Cache::lock('backup:run', 3600);
+        $this->assertTrue($lock->get());
+
+        try {
+            $this->actingAs($manager)->postJson('/api/backups')->assertStatus(409);
+        } finally {
+            $lock->release();
+        }
+
+        $this->assertSame(Backup::STATUS_RUNNING, $active->refresh()->status);
     }
 
     public function test_backup_encrypts_env_file_when_password_is_configured(): void

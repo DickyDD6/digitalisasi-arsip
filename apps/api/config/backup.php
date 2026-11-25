@@ -51,9 +51,6 @@ return [
 
     'schedule_at' => env('BACKUP_SCHEDULE_AT', '02:00'),
 
-    // Backup berstatus "running" dianggap mati di tengah jalan setelah N menit.
-    'stale_after_minutes' => (int) env('BACKUP_STALE_AFTER_MINUTES', 90),
-
     /*
     |--------------------------------------------------------------------------
     | Cakupan Backup
