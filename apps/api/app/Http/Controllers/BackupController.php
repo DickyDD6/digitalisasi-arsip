@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\BackupInProgressException;
 use App\Http\Resources\BackupResource;
+use App\Http\Resources\BackupVerificationResource;
 use App\Models\Backup;
+use App\Models\BackupVerification;
 use App\Services\BackupService;
+use App\Services\BackupVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -14,9 +17,7 @@ use Throwable;
 
 class BackupController extends Controller
 {
-    public function __construct(private readonly BackupService $backupService)
-    {
-    }
+    public function __construct(private readonly BackupService $backupService) {}
 
     /**
      * Riwayat backup beserta konfigurasi backup (Manager only).
@@ -58,7 +59,7 @@ class BackupController extends Controller
             report($e);
 
             return response()->json([
-                'message' => 'Backup gagal dijalankan: ' . $e->getMessage(),
+                'message' => 'Backup gagal dijalankan: '.$e->getMessage(),
             ], 500);
         }
 
@@ -66,6 +67,73 @@ class BackupController extends Controller
             'message' => 'Backup berhasil dibuat.',
             'data' => new BackupResource($backup->load('triggeredBy')),
         ], 201);
+    }
+
+    /**
+     * Verifikasi restore backup sukses terbaru (Manager only).
+     *
+     * Hasil selalu disimpan; kegagalan verifikasi tetap dikembalikan sebagai
+     * data agar dashboard bisa menampilkan penyebabnya.
+     */
+    public function verify(Request $request, BackupVerificationService $verifier): JsonResponse
+    {
+        $this->authorize('create', Backup::class);
+
+        $backupId = $request->input('backup_id');
+
+        $backup = $backupId !== null
+            ? Backup::query()->find((int) $backupId)
+            : Backup::query()
+                ->where('status', Backup::STATUS_COMPLETED)
+                ->orderByDesc('finished_at')
+                ->first();
+
+        if ($backup === null) {
+            return response()->json([
+                'message' => $backupId !== null
+                    ? "Backup dengan ID {$backupId} tidak ditemukan."
+                    : 'Belum ada backup sukses untuk diverifikasi.',
+            ], 422);
+        }
+
+        $outcome = $verifier->verifyAndRecord($backup, false, $request->user()->id);
+        $resource = new BackupVerificationResource(
+            $outcome['verification']->load('backup', 'triggeredBy')
+        );
+
+        if (! $outcome['passed']) {
+            return response()->json([
+                'message' => 'Verifikasi backup gagal: '.$outcome['error'],
+                'data' => $resource,
+            ], 200);
+        }
+
+        return response()->json([
+            'message' => 'Backup berhasil diverifikasi.',
+            'data' => $resource,
+        ], 200);
+    }
+
+    /**
+     * Hasil verifikasi backup terakhir (Manager only).
+     */
+    public function latestVerification(): JsonResponse
+    {
+        $this->authorize('viewAny', Backup::class);
+
+        $verification = BackupVerification::query()
+            ->with(['backup', 'triggeredBy'])
+            ->latest()
+            ->first();
+
+        return response()->json([
+            'message' => $verification !== null
+                ? 'Verifikasi backup terakhir berhasil diambil.'
+                : 'Belum ada verifikasi backup.',
+            'data' => $verification !== null
+                ? new BackupVerificationResource($verification)
+                : null,
+        ], 200);
     }
 
     /**
@@ -81,7 +149,7 @@ class BackupController extends Controller
             abort(404, 'File backup tidak ditemukan di penyimpanan.');
         }
 
-        return $disk->download($backup->path, $backup->filename . '.sql.gz');
+        return $disk->download($backup->path, $backup->filename.'.sql.gz');
     }
 
     /**
@@ -96,7 +164,7 @@ class BackupController extends Controller
             'disk_configured' => $this->backupService->isConfigured(),
             'fallback_mode' => $this->backupService->isFallbackMode(),
             'backup_bucket' => config(
-                'filesystems.disks.' . $this->backupService->diskName() . '.bucket'
+                'filesystems.disks.'.$this->backupService->diskName().'.bucket'
             ),
             'include_files' => (bool) config('backup.include_files'),
             'include_env' => (bool) config('backup.include_env')

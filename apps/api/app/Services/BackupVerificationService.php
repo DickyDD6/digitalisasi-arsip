@@ -3,11 +3,13 @@
 namespace App\Services;
 
 use App\Models\Backup;
+use App\Models\BackupVerification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PDO;
 use RuntimeException;
+use Throwable;
 
 class BackupVerificationService
 {
@@ -106,6 +108,71 @@ class BackupVerificationService
             @unlink($gzPath);
             @unlink($sqlPath);
         }
+    }
+
+    /**
+     * Jalankan verifikasi sekaligus simpan hasilnya (lulus maupun gagal).
+     *
+     * Dipakai bersama oleh command `backup:verify` dan endpoint dashboard agar
+     * pencatatan hasil tidak terduplikasi di dua tempat.
+     *
+     * @return array{verification: BackupVerification, passed: bool, error: string|null, result: array<string, mixed>|null}
+     */
+    public function verifyAndRecord(
+        Backup $backup,
+        bool $keepTemporaryDatabase = false,
+        ?int $userId = null
+    ): array {
+        $startedAt = microtime(true);
+
+        try {
+            $result = $this->verify($backup, $keepTemporaryDatabase);
+            $verification = $this->record(
+                $backup,
+                true,
+                null,
+                $result['row_counts'],
+                $result['duration_seconds'],
+                $userId
+            );
+
+            return ['verification' => $verification, 'passed' => true, 'error' => null, 'result' => $result];
+        } catch (Throwable $e) {
+            report($e);
+
+            $verification = $this->record(
+                $backup,
+                false,
+                $e->getMessage(),
+                [],
+                round(microtime(true) - $startedAt, 2),
+                $userId
+            );
+
+            return ['verification' => $verification, 'passed' => false, 'error' => $e->getMessage(), 'result' => null];
+        }
+    }
+
+    /**
+     * Simpan hasil verifikasi agar bisa ditampilkan di dashboard.
+     *
+     * @param  array<string, array{source: int, restored: int}>  $rowCounts
+     */
+    private function record(
+        Backup $backup,
+        bool $passed,
+        ?string $message,
+        array $rowCounts,
+        float $durationSeconds,
+        ?int $userId = null
+    ): BackupVerification {
+        return $backup->verifications()->create([
+            'status' => $passed ? BackupVerification::STATUS_PASSED : BackupVerification::STATUS_FAILED,
+            'message' => $message,
+            'row_counts' => $rowCounts,
+            'duration_seconds' => $durationSeconds,
+            'triggered_by' => $userId,
+        ]);
     }
 
     private function temporaryFile(string $prefix): string

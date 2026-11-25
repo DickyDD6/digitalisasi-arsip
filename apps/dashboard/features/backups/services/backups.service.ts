@@ -31,6 +31,28 @@ export interface BackupSettings {
   include_env: boolean;
 }
 
+export type BackupVerificationStatus = "passed" | "failed";
+
+export interface BackupRowCount {
+  source: number;
+  restored: number;
+}
+
+export interface BackupVerificationItem {
+  id: number;
+  status: BackupVerificationStatus;
+  message: string | null;
+  row_counts: Record<string, BackupRowCount> | null;
+  duration_seconds: number | null;
+  backup: {
+    id: number;
+    filename: string;
+    finished_at: string | null;
+  } | null;
+  triggered_by: { id: number; name: string } | null;
+  created_at: string | null;
+}
+
 export interface BackupListResponse {
   message: string;
   data: BackupItem[];
@@ -48,6 +70,24 @@ export const backupsService = {
 
   async createBackup(): Promise<BackupItem> {
     const { data } = await http.post<ApiResponse<BackupItem>>("/api/backups");
+    return data.data;
+  },
+
+  async verifyBackup(backupId?: number): Promise<BackupVerificationItem> {
+    const { data } = await http.post<{
+      message: string;
+      data: BackupVerificationItem;
+    }>("/api/backups/verify", backupId ? { backup_id: backupId } : {});
+
+    return data.data;
+  },
+
+  async getLatestVerification(): Promise<BackupVerificationItem | null> {
+    const { data } = await http.get<{
+      message: string;
+      data: BackupVerificationItem | null;
+    }>("/api/backups/verifications/latest");
+
     return data.data;
   },
 

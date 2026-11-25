@@ -110,6 +110,32 @@ export const BackupPanel = () => {
   const isDisabled =
     createMutation.isPending || settings?.disk_configured === false;
 
+  const verificationQuery = useQuery(backupQueries.latestVerification());
+  const verification = verificationQuery.data ?? null;
+  const rowCounts = Object.entries(verification?.row_counts ?? {});
+  const verificationPassed = verification?.status === "passed";
+
+  const verifyMutation = useMutation({
+    mutationFn: () => backupsService.verifyBackup(),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: backupQueries.all });
+
+      if (result.status === "passed") {
+        toast.success(
+          "Backup terverifikasi: restore berhasil dan jumlah baris cocok.",
+        );
+      } else {
+        toast.error(result.message ?? "Verifikasi backup gagal.");
+      }
+    },
+    onError: (error: unknown) => {
+      const message = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
+      toast.error(message ?? "Verifikasi backup gagal dijalankan.");
+    },
+  });
+
   return (
     <div className="space-y-4">
       <Card className="border border-border/60 shadow-sm">
@@ -267,6 +293,132 @@ export const BackupPanel = () => {
           </div>
         </Card>
       </div>
+
+      <Card className="border border-border/60 shadow-sm">
+        <CardHeader className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-base font-semibold">
+              Verifikasi Backup
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Uji apakah backup terakhir benar-benar bisa dipulihkan: unduh,
+              cek checksum, restore ke database sementara, lalu bandingkan
+              jumlah baris tabel inti.
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs gap-1.5"
+            onClick={() => verifyMutation.mutate()}
+            disabled={verifyMutation.isPending || !settings?.disk_configured}
+          >
+            {verifyMutation.isPending ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ShieldCheck className="w-3.5 h-3.5" />
+            )}
+            {verifyMutation.isPending ? "Memverifikasi..." : "Verifikasi"}
+          </Button>
+        </CardHeader>
+        <CardContent className="p-5 pt-0 space-y-3 text-xs">
+          {verificationQuery.isLoading ? (
+            <Skeleton className="h-12 w-full" />
+          ) : verificationQuery.isError ? (
+            <p className="text-muted-foreground">
+              Status verifikasi tidak dapat dimuat.
+            </p>
+          ) : verification === null ? (
+            <p className="text-muted-foreground">
+              Belum pernah diverifikasi. Klik &quot;Verifikasi&quot; untuk menguji
+              backup sukses terbaru.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="secondary"
+                  className={
+                    verificationPassed
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-[10px]"
+                      : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-[10px]"
+                  }
+                >
+                  {verificationPassed ? (
+                    <CheckCircle2 className="w-3 h-3 mr-1" />
+                  ) : (
+                    <AlertTriangle className="w-3 h-3 mr-1" />
+                  )}
+                  {verificationPassed ? "Berhasil" : "Gagal"}
+                </Badge>
+                <span className="text-muted-foreground">
+                  {formatDateTime(verification.created_at)}
+                </span>
+                {verification.backup && (
+                  <span className="text-muted-foreground">
+                    • {verification.backup.filename}
+                  </span>
+                )}
+                {verification.duration_seconds !== null && (
+                  <span className="text-muted-foreground">
+                    • {verification.duration_seconds} dtk
+                  </span>
+                )}
+                {verification.triggered_by && (
+                  <span className="text-muted-foreground">
+                    • oleh {verification.triggered_by.name}
+                  </span>
+                )}
+              </div>
+
+              {!verificationPassed && verification.message && (
+                <p className="text-rose-600">{verification.message}</p>
+              )}
+
+              {rowCounts.length > 0 && (
+                <div className="overflow-x-auto rounded-lg border border-border/60">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-[180px]">Tabel</TableHead>
+                        <TableHead className="w-[130px]">Baris Sumber</TableHead>
+                        <TableHead className="w-[130px]">Baris Restore</TableHead>
+                        <TableHead className="w-[90px]">Hasil</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rowCounts.map(([table, counts]) => {
+                        const match = counts.source === counts.restored;
+
+                        return (
+                          <TableRow key={table}>
+                            <TableCell className="text-xs font-mono text-foreground">
+                              {table}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {counts.source}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {counts.restored}
+                            </TableCell>
+                            <TableCell>
+                              {match ? (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                              ) : (
+                                <AlertTriangle className="w-4 h-4 text-rose-600" />
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="border border-border/60 shadow-sm">
         <CardHeader className="p-5 pb-3">

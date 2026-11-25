@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Backup extends Model
 {
@@ -63,6 +64,14 @@ class Backup extends Model
     }
 
     /**
+     * Riwayat verifikasi restore untuk backup ini.
+     */
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(BackupVerification::class);
+    }
+
+    /**
      * Durasi backup dalam detik.
      */
     public function durationInSeconds(): ?int
@@ -89,6 +98,6 @@ class Backup extends Model
         $value = $bytes / (1024 ** $power);
 
         return ($power === 0 ? (string) (int) $value : number_format($value, 1, '.', ''))
-            . ' ' . $units[$power];
+            .' '.$units[$power];
     }
 }

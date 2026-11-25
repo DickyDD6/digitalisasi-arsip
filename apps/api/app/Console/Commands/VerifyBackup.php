@@ -6,7 +6,6 @@ use App\Models\Backup;
 use App\Services\BackupAlertService;
 use App\Services\BackupVerificationService;
 use Illuminate\Console\Command;
-use Throwable;
 
 class VerifyBackup extends Command
 {
@@ -39,15 +38,19 @@ class VerifyBackup extends Command
             return self::FAILURE;
         }
 
-        try {
-            $result = $verifier->verify($backup, (bool) $this->option('keep-temp'));
-        } catch (Throwable $e) {
-            $this->reportFailure($alerts, $backup, $e->getMessage());
+        $outcome = $verifier->verifyAndRecord($backup, (bool) $this->option('keep-temp'));
+
+        if (! $outcome['passed'] || $outcome['result'] === null) {
+            $this->reportFailure(
+                $alerts,
+                $backup,
+                $outcome['error'] ?? 'Verifikasi backup gagal.'
+            );
 
             return self::FAILURE;
         }
 
-        $this->report($result);
+        $this->report($outcome['result']);
 
         return self::SUCCESS;
     }

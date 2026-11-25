@@ -54,6 +54,10 @@ class BackupVerificationTest extends TestCase
         $this->artisan('backup:verify')->assertExitCode(0);
 
         $this->assertDatabaseCount('notifications', 0);
+        $this->assertDatabaseHas('backup_verifications', [
+            'status' => 'passed',
+            'triggered_by' => null,
+        ]);
     }
 
     public function test_verify_uses_explicit_backup_option(): void
@@ -91,6 +95,11 @@ class BackupVerificationTest extends TestCase
             'user_id' => $manager->id,
             'title' => 'Verifikasi Backup Gagal',
             'type' => 'danger',
+        ]);
+
+        $this->assertDatabaseHas('backup_verifications', [
+            'backup_id' => $backup->id,
+            'status' => 'failed',
         ]);
     }
 

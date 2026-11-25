@@ -9,4 +9,10 @@ export const backupQueries = {
       queryFn: () => backupsService.getBackups(page),
       staleTime: 1000 * 30,
     }),
+  latestVerification: () =>
+    queryOptions({
+      queryKey: [...backupQueries.all, "verification", "latest"],
+      queryFn: () => backupsService.getLatestVerification(),
+      staleTime: 1000 * 30,
+    }),
 };
