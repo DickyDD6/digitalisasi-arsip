@@ -213,6 +213,71 @@ class DocumentUploadTest extends TestCase
         $this->assertEquals(1, Document::count());
     }
 
+    public function test_same_file_name_can_be_uploaded_when_other_fields_differ()
+    {
+        $this->actingAs($this->uploader);
+
+        $file1 = UploadedFile::fake()->createWithContent('nilai.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
+        $this->postJson('/api/documents', [
+            'document_type' => 'nilai',
+            'file' => $file1,
+            'prodi' => 'Teknik Informatika',
+            'tahun_ajaran' => '2023/2024',
+            'mata_kuliah' => 'Algoritma',
+            'kelas' => 'A',
+        ])->assertStatus(201);
+
+        // Same file name, different kelas => different duplicate_key
+        $file2 = UploadedFile::fake()->createWithContent('nilai.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
+        $response = $this->postJson('/api/documents', [
+            'document_type' => 'nilai',
+            'file' => $file2,
+            'prodi' => 'Teknik Informatika',
+            'tahun_ajaran' => '2023/2024',
+            'mata_kuliah' => 'Algoritma',
+            'kelas' => 'B',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('data.file_name', 'nilai.pdf');
+
+        $documents = Document::orderBy('id')->get();
+        $this->assertCount(2, $documents);
+        $this->assertEquals('nilai.pdf', $documents[0]->file_name);
+        $this->assertEquals('nilai.pdf', $documents[1]->file_name);
+        $this->assertNotEquals($documents[0]->duplicate_key, $documents[1]->duplicate_key);
+        $this->assertNotEquals($documents[0]->file_path, $documents[1]->file_path);
+        Storage::disk('r2')->assertExists($documents[0]->file_path);
+        Storage::disk('r2')->assertExists($documents[1]->file_path);
+    }
+
+    public function test_same_file_name_can_be_uploaded_for_different_npm()
+    {
+        $this->actingAs($this->manager);
+
+        $file1 = UploadedFile::fake()->createWithContent('ijazah.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
+        $this->postJson('/api/documents', [
+            'document_type' => 'ijazah',
+            'file' => $file1,
+            'prodi' => 'Teknik Informatika',
+            'tahun_lulus' => '2023',
+            'npm' => '11111111',
+        ])->assertStatus(201);
+
+        $file2 = UploadedFile::fake()->createWithContent('ijazah.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
+        $response = $this->postJson('/api/documents', [
+            'document_type' => 'ijazah',
+            'file' => $file2,
+            'prodi' => 'Teknik Informatika',
+            'tahun_lulus' => '2023',
+            'npm' => '22222222',
+        ]);
+
+        $response->assertStatus(201);
+
+        $this->assertCount(2, Document::where('file_name', 'ijazah.pdf')->get());
+    }
+
     /** @test */
     public function duplicate_key_unique_constraint_works()
     {
