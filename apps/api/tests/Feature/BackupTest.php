@@ -306,6 +306,7 @@ class BackupTest extends TestCase
             'user_id' => $manager->id,
             'title' => 'Backup Gagal',
             'type' => 'danger',
+            'action_url' => '/system-settings?tab=system',
         ]);
     }
 

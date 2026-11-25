@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Settings, Bell, HardDrive, Save, CheckCircle2 } from "lucide-react";
 import { authQueries } from "@/features/auth/queries/auth.queries";
@@ -17,11 +18,40 @@ import { Badge } from "@repo/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { toast } from "sonner";
 
+type SettingsTab = "role-settings" | "notifications" | "system";
+
 export default function SystemSettingPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <SystemSettingsContent />
+    </React.Suspense>
+  );
+}
+
+function SystemSettingsContent() {
   const { data: user } = useQuery(authQueries.userMe());
   const role = user?.role || "manager";
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  // Tab aktif berasal dari URL agar notifikasi backup dapat menautkan langsung
+  // ke ?tab=system. Tab "system" hanya berlaku untuk manager.
+  const requestedTab = searchParams.get("tab");
+  const tab: SettingsTab =
+    requestedTab === "system" && role === "manager"
+      ? "system"
+      : requestedTab === "notifications"
+        ? "notifications"
+        : "role-settings";
 
   const [saving, setSaving] = useState(false);
+
+  const handleTabChange = (value: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", value);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
 
   const handleSave = () => {
     setSaving(true);
@@ -71,7 +101,7 @@ export default function SystemSettingPage() {
       </Card>
 
       {/* Tabs */}
-      <Tabs defaultValue="role-settings" className="w-full">
+      <Tabs value={tab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="bg-muted/60 p-1 rounded-xl">
           <TabsTrigger
             value="role-settings"

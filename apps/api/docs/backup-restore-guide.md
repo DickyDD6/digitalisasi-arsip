@@ -310,7 +310,8 @@ bila lock bebas **dan** heartbeat sudah tidak ada.
 ### 8.6 Peringatan otomatis & health check
 
 Dua peringatan otomatis dikirim ke **semua user ber-role `manager`** melalui lonceng
-notifikasi (tautan ke `/system-settings`):
+notifikasi (tautan ke `/system-settings?tab=system` sehingga manager langsung
+berada di tab **Sistem & Backup**):
 
 1. **Backup Gagal** (`type: danger`) — dibuat begitu satu proses backup gagal, berisi
    nama file dan pesan error-nya.

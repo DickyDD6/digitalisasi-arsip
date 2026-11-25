@@ -68,7 +68,8 @@ class BackupAlertService
                     'title' => $title,
                     'message' => $message,
                     'type' => $type,
-                    'action_url' => '/system-settings',
+                    // Langsung buka tab "Sistem & Backup" pada halaman pengaturan.
+                    'action_url' => '/system-settings?tab=system',
                 ]);
             }
 
