@@ -294,6 +294,88 @@ class BackupTest extends TestCase
         $this->assertSame(Backup::STATUS_RUNNING, $active->refresh()->status);
     }
 
+    public function test_failed_backup_notifies_managers(): void
+    {
+        config(['backup.source_disk' => 'disk-tidak-ada']);
+
+        $manager = User::factory()->create(['role' => 'manager']);
+
+        $this->actingAs($manager)->postJson('/api/backups')->assertStatus(500);
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $manager->id,
+            'title' => 'Backup Gagal',
+            'type' => 'danger',
+        ]);
+    }
+
+    public function test_health_check_fails_and_notifies_when_no_successful_backup(): void
+    {
+        $manager = User::factory()->create(['role' => 'manager']);
+
+        $this->artisan('backup:health')->assertExitCode(1);
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $manager->id,
+            'title' => 'Backup Harian Terlewat',
+            'type' => 'warning',
+        ]);
+    }
+
+    public function test_health_check_passes_with_recent_successful_backup(): void
+    {
+        User::factory()->create(['role' => 'manager']);
+
+        Backup::create([
+            'filename' => 'backup-2026-01-01-020000',
+            'disk' => 'r2_backup',
+            'path' => 'backups/db/2026/01/backup-2026-01-01-020000.sql.gz',
+            'status' => Backup::STATUS_COMPLETED,
+            'started_at' => now()->subMinutes(10),
+            'finished_at' => now()->subMinutes(9),
+        ]);
+
+        $this->artisan('backup:health')->assertExitCode(0);
+
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_health_check_respects_notification_cooldown(): void
+    {
+        User::factory()->create(['role' => 'manager']);
+
+        $this->artisan('backup:health')->assertExitCode(1);
+        $this->artisan('backup:health')->assertExitCode(1);
+
+        $this->assertDatabaseCount('notifications', 1);
+    }
+
+    public function test_health_check_honours_max_age_option(): void
+    {
+        User::factory()->create(['role' => 'manager']);
+
+        Backup::create([
+            'filename' => 'backup-2026-01-01-030000',
+            'disk' => 'r2_backup',
+            'path' => 'backups/db/2026/01/backup-2026-01-01-030000.sql.gz',
+            'status' => Backup::STATUS_COMPLETED,
+            'started_at' => now()->subHours(5),
+            'finished_at' => now()->subHours(5),
+        ]);
+
+        $this->artisan('backup:health')->assertExitCode(0);
+        $this->artisan('backup:health', ['--max-age' => 4])->assertExitCode(1);
+    }
+
+    public function test_health_check_can_skip_notifications(): void
+    {
+        User::factory()->create(['role' => 'manager']);
+
+        $this->artisan('backup:health', ['--no-notify' => true])->assertExitCode(1);
+
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
     public function test_backup_encrypts_env_file_when_password_is_configured(): void
     {
         $envPath = tempnam(sys_get_temp_dir(), 'arsip-env-');

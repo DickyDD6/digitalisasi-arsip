@@ -16,3 +16,10 @@ Schedule::command('backup:run')
 Schedule::command('backup:prune')
     ->dailyAt('03:00')
     ->withoutOverlapping();
+
+// Peringatkan manager bila tidak ada backup sukses dalam 24 jam. Lock overlap
+// dibatasi 10 menit: health check cepat, dan pengecekan yang crash tidak boleh
+// memblokir peringatan berikutnya sampai 24 jam (default withoutOverlapping).
+Schedule::command('backup:health')
+    ->hourly()
+    ->withoutOverlapping(10);

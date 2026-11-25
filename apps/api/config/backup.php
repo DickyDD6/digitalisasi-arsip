@@ -51,6 +51,12 @@ return [
 
     'schedule_at' => env('BACKUP_SCHEDULE_AT', '02:00'),
 
+    // Umur maksimal backup sukses sebelum health check menyatakan tidak sehat.
+    'max_age_hours' => (int) env('BACKUP_MAX_AGE_HOURS', 24),
+
+    // Jeda minimal antar peringatan "backup terlewat" agar tidak spam.
+    'alert_cooldown_hours' => (int) env('BACKUP_ALERT_COOLDOWN_HOURS', 12),
+
     /*
     |--------------------------------------------------------------------------
     | Cakupan Backup

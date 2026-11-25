@@ -249,6 +249,10 @@ class BackupService
                 'finished_at' => now(),
             ]);
 
+            // Peringatan ke manager bersifat best-effort: jangan menutupi
+            // error asli bila penyimpanan notifikasi ikut bermasalah.
+            app(BackupAlertService::class)->notifyFailure($backup);
+
             throw $e;
         } finally {
             if (is_string($sqlPath) && is_file($sqlPath)) {

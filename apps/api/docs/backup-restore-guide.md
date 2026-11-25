@@ -307,19 +307,48 @@ melewati 60 menit tetap dianggap hidup: run lain akan menolak (409), bukan menan
 baris `running` itu sebagai gagal. Baris `running` hanya dianggap sisa proses mati
 bila lock bebas **dan** heartbeat sudah tidak ada.
 
-### 8.6 Alarm sederhana (opsional)
+### 8.6 Peringatan otomatis & health check
 
-Cron harian yang gagal bila 24 jam terakhir tidak ada backup sukses — cocok dipasang
-di monitoring/cron terpisah:
+Dua peringatan otomatis dikirim ke **semua user ber-role `manager`** melalui lonceng
+notifikasi (tautan ke `/system-settings`):
+
+1. **Backup Gagal** (`type: danger`) — dibuat begitu satu proses backup gagal, berisi
+   nama file dan pesan error-nya.
+2. **Backup Harian Terlewat** (`type: warning`) — dibuat oleh `backup:health` bila tidak
+   ada backup sukses dalam `BACKUP_MAX_AGE_HOURS` (default 24 jam). Dibatasi
+   `BACKUP_ALERT_COOLDOWN_HOURS` (default 12 jam) agar tidak spam; cooldown direset
+   otomatis setelah ada backup sukses.
+
+Health check (`exit 0` = sehat, `exit 1` = tidak sehat):
 
 ```bash
-php artisan tinker --execute='
-$ok = App\Models\Backup::where("status", "completed")
-    ->where("finished_at", ">=", now()->subDay())
-    ->exists();
-exit($ok ? 0 : 1);
-'
+php artisan backup:health                 # teks, sekaligus kirim notifikasi bila tidak sehat
+php artisan backup:health --json          # JSON untuk monitoring
+php artisan backup:health --max-age=48    # ubah batas umur backup (jam)
+php artisan backup:health --no-notify     # probe tanpa mengirim notifikasi
 ```
+
+Contoh keluaran:
+
+```text
+Status: TIDAK SEHAT
+Backup sukses terakhir: belum ada
+Batas umur backup: 24 jam
+Backup sedang berjalan: 0
+Disk backup terkonfigurasi: ya
+Backup tidak sehat. Periksa riwayat backup dan scheduler.
+```
+
+`backup:health` dijalankan otomatis **setiap jam** oleh scheduler (`routes/console.php`),
+selama cron `schedule:run` aktif. Untuk monitoring eksternal (UptimeRobot, Zabbix,
+Nagios, healthcheck script), panggil langsung dan pakai exit code-nya:
+
+```cron
+0 * * * * cd /path/ke/apps/api && php artisan backup:health --no-notify > /dev/null || /usr/local/bin/kirim-alert
+```
+
+Variabel yang mengatur perilaku ini: `BACKUP_MAX_AGE_HOURS` dan
+`BACKUP_ALERT_COOLDOWN_HOURS`.
 
 ---
 
