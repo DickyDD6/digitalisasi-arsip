@@ -351,6 +351,57 @@ Nagios, healthcheck script), panggil langsung dan pakai exit code-nya:
 Variabel yang mengatur perilaku ini: `BACKUP_MAX_AGE_HOURS` dan
 `BACKUP_ALERT_COOLDOWN_HOURS`.
 
+### 8.7 Verifikasi restore otomatis (`backup:verify`)
+
+Backup yang belum pernah dipulihkan belum terbukti bisa dipakai. Command ini
+mengunduh backup sukses terbaru, memeriksa checksum SHA-256, memulihkan dump ke
+**database sementara** (dibuat lalu dihapus otomatis), lalu membandingkan jumlah
+baris tabel inti dengan database aktif:
+
+```bash
+php artisan backup:verify                 # backup sukses terbaru
+php artisan backup:verify --backup=12     # baris backup tertentu (ID)
+php artisan backup:verify --json          # keluaran JSON untuk monitoring
+php artisan backup:verify --no-notify     # tanpa notifikasi ke manager
+php artisan backup:verify --keep-temp     # simpan database sementara untuk inspeksi
+```
+
+Contoh keluaran:
+
+```text
+Verifikasi backup berhasil: backup-2026-11-25-180831
+Path: backups/db/2026/11/backup-2026-11-25-180831.sql.gz
+Checksum: cocok (sha256 3a3385266aed...)
+Statement direstore: 153
+  - users: 24 baris
+  - documents: 41 baris
+  - notifications: 2 baris
+  - audit_logs: 12 baris
+Durasi: 2.91 detik
+```
+
+`exit 0` berarti backup utuh, restore berhasil, dan jumlah baris cocok; `exit 1`
+berarti verifikasi gagal. Saat gagal, semua manager menerima notifikasi
+**Verifikasi Backup Gagal** (`type: danger`) yang menautkan ke tab
+**Sistem & Backup**, dengan `--no-notify` untuk mematikannya.
+
+Catatan teknis:
+
+- Tabel yang dibandingkan diatur `backup.verify_tables` (default `users`,
+  `documents`, `notifications`, `audit_logs`). Tambahkan bila ada tabel inti lain.
+- **MySQL**: perlu izin `CREATE DATABASE` karena verifikasi membuat
+  `arsip_verify_<random>` lalu menghapusnya. **SQLite**: memakai file database
+  sementara. Driver lain (mis. PostgreSQL) belum didukung dan akan gagal dengan
+  pesan jelas.
+- Verifikasi tidak mengubah database aktif maupun objek backup di bucket.
+
+Untuk menjalankannya berkala, pilih jam di luar backup harian (mis. Senin 04:00)
+dan pakai exit code-nya untuk alerting:
+
+```cron
+0 4 * * 1 cd /path/ke/apps/api && php artisan backup:verify --no-notify || /usr/local/bin/kirim-alert
+```
+
 ---
 
 ## 9. Troubleshooting
@@ -364,10 +415,18 @@ Variabel yang mengatur perilaku ini: `BACKUP_MAX_AGE_HOURS` dan
 | Scheduler tidak pernah jalan | Cron belum dipasang / path salah / user beda | Pasang cron di 8.1, cek `crontab -l` dan `systemctl status cron` |
 | `schedule:list` kosong | `routes/console.php` tidak termuat / config cache lama | `php artisan config:clear && php artisan schedule:list` |
 | File `.enc` tidak bisa didekripsi | Password salah atau `APP_KEY` berbeda | Gunakan password asli saat backup dibuat; `openssl_decrypt` mengembalikan `false` bila tag tidak cocok |
+| `backup:verify`: "Checksum tidak cocok" | Objek backup rusak atau terunggah sebagian | Jalankan `backup:run` untuk membuat backup baru dan periksa bucket; jangan andalkan salinan lama |
+| `backup:verify`: "Jumlah baris tidak cocok" | Backup lebih lama dari perubahan data terakhir, atau restore tidak lengkap | Verifikasi backup terbaru; bila tetap beda, periksa log dan ulangi restore manual di bagian 4 |
+| `backup:verify`: "Access denied ... CREATE DATABASE" | User database tidak punya izin membuat database sementara | Beri izin `CREATE`/`DROP` pada user tersebut, atau jalankan verifikasi di staging |
+| `backup:verify`: driver tidak didukung | Koneksi bukan MySQL/SQLite | Gunakan MySQL atau SQLite untuk verifikasi otomatis |
 
 ---
 
 ## 10. Uji restore berkala (rekomendasi)
+
+Untuk pemeriksaan cepat, `php artisan backup:verify` (bagian 8.7) sudah melakukan
+restore ke database sementara dan membandingkan jumlah baris tabel inti. Latihan
+manual berikut tetap dianjurkan minimal bulanan untuk melatih prosedur insiden.
 
 1. Buat database staging kosong.
 2. Restore dump terbaru ke staging (langkah 4).

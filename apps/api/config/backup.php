@@ -89,4 +89,16 @@ return [
 
     'excluded_tables' => ['cache', 'cache_locks', 'sessions'],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tabel Verifikasi Restore
+    |--------------------------------------------------------------------------
+    |
+    | Tabel inti yang jumlah barisnya dibandingkan antara database aktif dan
+    | hasil restore oleh `backup:verify`. Tabel yang tidak ada akan dilewati.
+    |
+    */
+
+    'verify_tables' => ['users', 'documents', 'notifications', 'audit_logs'],
+
 ];

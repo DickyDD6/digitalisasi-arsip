@@ -57,6 +57,22 @@ class BackupAlertService
         Cache::forget(self::MISSING_ALERT_KEY);
     }
 
+    /**
+     * Beri tahu manager bahwa sebuah backup gagal diverifikasi.
+     */
+    public function notifyVerificationFailure(?Backup $backup, string $reason): bool
+    {
+        $subject = $backup !== null
+            ? "Backup {$backup->filename} ({$backup->path})"
+            : 'Backup';
+
+        return $this->notifyManagers(
+            'Verifikasi Backup Gagal',
+            "{$subject} gagal diverifikasi: {$reason}",
+            'danger'
+        );
+    }
+
     private function notifyManagers(string $title, string $message, string $type): bool
     {
         try {
