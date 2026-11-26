@@ -30,25 +30,11 @@ import {
 } from "@repo/ui/table";
 import { Checkbox } from "@repo/ui/checkbox";
 import { ViewArchiveModal } from "@/features/archives/components/ui/view-archive-modal";
+import { masterDataQueries } from "@/features/master-data/queries/master-data.queries";
+import { MasterDataSelect } from "@/features/master-data/components/master-data-select";
 import { Search, Download, RotateCcw, FileCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { DocumentItem } from "@/features/dashboard/types/dashboard.types";
-
-const PRODI_OPTIONS = [
-  "Teknik Informatika",
-  "Teknologi Pangan",
-  "Teknik Industri",
-  "Teknik Lingkungan",
-  "Teknik Mesin",
-  "Perencanaan Wilayah & Kota",
-];
-
-const DOC_TYPES = [
-  { value: "transkrip", label: "Transkrip Nilai" },
-  { value: "ijazah", label: "Ijazah" },
-  { value: "berita_acara_sidang", label: "Berita Acara Sidang" },
-  { value: "nilai", label: "Rekap Nilai" },
-];
 
 const SEMESTER_OPTIONS = [
   "2025/2026 Ganjil",
@@ -66,12 +52,18 @@ export default function SearchArchivePage() {
 
   const [selectedDocIds, setSelectedDocIds] = useState<number[]>([]);
 
+  const prodiQuery = useQuery(masterDataQueries.prodis());
+  const docTypeQuery = useQuery(masterDataQueries.documentTypes());
+
   const docsQuery = useQuery(
     dashboardQueries.documents({ status: "terverifikasi", per_page: 50 }),
   );
   const isLoading = docsQuery.isLoading;
 
-  const rawDocs: DocumentItem[] = docsQuery.data?.data || [];
+  const rawDocs: DocumentItem[] = useMemo(
+    () => docsQuery.data?.data || [],
+    [docsQuery.data],
+  );
 
   const filteredDocs = useMemo(() => {
     return rawDocs.filter((doc) => {
@@ -89,6 +81,13 @@ export default function SearchArchivePage() {
         }
       }
 
+      if (selectedProdi !== "all") {
+        const docProdi = (doc.prodi || "").toLowerCase();
+        if (!docProdi.includes(selectedProdi.toLowerCase())) {
+          return false;
+        }
+      }
+
       if (selectedDocType !== "all") {
         const categoryStr =
           doc.category || doc.document_type || doc.file_name || "";
@@ -101,7 +100,7 @@ export default function SearchArchivePage() {
 
       return true;
     });
-  }, [rawDocs, npmSearch, nameSearch, selectedDocType]);
+  }, [rawDocs, npmSearch, nameSearch, selectedProdi, selectedDocType]);
 
   const handleResetFilters = () => {
     setNpmSearch("");
@@ -201,24 +200,21 @@ export default function SearchArchivePage() {
               <label className="text-xs font-medium text-foreground">
                 Program Studi
               </label>
-              <Select
+              <MasterDataSelect
                 value={selectedProdi}
-                onValueChange={(val) => val && setSelectedProdi(val)}
-              >
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Pilih Program Studi" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all" className="text-xs">
-                    Semua Program Studi
-                  </SelectItem>
-                  {PRODI_OPTIONS.map((prodi) => (
-                    <SelectItem key={prodi} value={prodi} className="text-xs">
-                      {prodi}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={setSelectedProdi}
+                options={(prodiQuery.data ?? []).map((prodi) => ({
+                  value: prodi.name,
+                  label: prodi.name,
+                }))}
+                placeholder="Pilih Program Studi"
+                allLabel="Semua Program Studi"
+                isLoading={prodiQuery.isLoading}
+                isError={prodiQuery.isError}
+                onRetry={() => prodiQuery.refetch()}
+                emptyLabel="Belum ada program studi aktif."
+                triggerClassName="h-9 text-xs"
+              />
             </div>
 
             {/* Select Jenis Dokumen */}
@@ -226,28 +222,21 @@ export default function SearchArchivePage() {
               <label className="text-xs font-medium text-foreground">
                 Jenis Dokumen
               </label>
-              <Select
+              <MasterDataSelect
                 value={selectedDocType}
-                onValueChange={(val) => val && setSelectedDocType(val)}
-              >
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Pilih Jenis Dokumen" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all" className="text-xs">
-                    Semua Jenis Dokumen
-                  </SelectItem>
-                  {DOC_TYPES.map((type) => (
-                    <SelectItem
-                      key={type.value}
-                      value={type.value}
-                      className="text-xs"
-                    >
-                      {type.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={setSelectedDocType}
+                options={(docTypeQuery.data ?? []).map((type) => ({
+                  value: type.code,
+                  label: type.name,
+                }))}
+                placeholder="Pilih Jenis Dokumen"
+                allLabel="Semua Jenis Dokumen"
+                isLoading={docTypeQuery.isLoading}
+                isError={docTypeQuery.isError}
+                onRetry={() => docTypeQuery.refetch()}
+                emptyLabel="Belum ada jenis dokumen."
+                triggerClassName="h-9 text-xs"
+              />
             </div>
 
             {/* Select Semester / Tahun Ajaran */}
