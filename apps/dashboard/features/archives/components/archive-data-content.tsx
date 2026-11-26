@@ -6,13 +6,12 @@ import {
   InputGroupInput,
 } from "@repo/ui/input-group";
 import { Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { archiveTableColumns } from "./archive-table-columns";
 import { DataTableArchive } from "./data-table-archive";
 import { useArchiveTable } from "../hooks/use-archive-table";
-import {
-  ARCHIVE_DOCUMENT_STATUS,
-  ARCHIVE_DOCUMENT_TYPE,
-} from "@/features/archives/constants/archive-document";
+import { masterDataQueries } from "@/features/master-data/queries/master-data.queries";
+import { ARCHIVE_DOCUMENT_STATUS } from "@/features/archives/constants/archive-document";
 
 export function ArchiveDataContent() {
   const {
@@ -28,6 +27,9 @@ export function ArchiveDataContent() {
     isError,
     filterOptionsData,
   } = useArchiveTable();
+
+  const docTypesQuery = useQuery(masterDataQueries.documentTypes());
+  const docTypes = docTypesQuery.data ?? [];
 
   return (
     <>
@@ -61,9 +63,10 @@ export function ArchiveDataContent() {
         globalFilter={globalFilter}
         setGlobalFilter={setGlobalFilter}
         filterOptions={{
-          document_type: Object.entries(ARCHIVE_DOCUMENT_TYPE).map(
-            ([value, label]) => ({ value, label }),
-          ),
+          document_type: docTypes.map((type) => ({
+            value: type.code,
+            label: type.name,
+          })),
           status: Object.entries(ARCHIVE_DOCUMENT_STATUS).map(
             ([value, label]) => ({ value, label }),
           ),

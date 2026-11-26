@@ -413,27 +413,6 @@ export function SearchCommandDialog({
                     </Button>
                   );
                 })}
-                {docTypesQuery.isLoading && (
-                  <span className="text-[10px] text-muted-foreground">
-                    Memuat jenis dokumen...
-                  </span>
-                )}
-                {docTypesQuery.isError && (
-                  <button
-                    type="button"
-                    onClick={() => docTypesQuery.refetch()}
-                    className="text-[10px] font-medium text-[#F54A00] underline"
-                  >
-                    Gagal memuat jenis dokumen - Coba lagi
-                  </button>
-                )}
-                {!docTypesQuery.isLoading &&
-                  !docTypesQuery.isError &&
-                  (docTypesQuery.data ?? []).length === 0 && (
-                    <span className="text-[10px] text-muted-foreground">
-                      Belum ada jenis dokumen tersedia.
-                    </span>
-                  )}
               </div>
 
               {/* ACTIVE FILTER CHIPS */}
