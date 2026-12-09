@@ -26,11 +26,3 @@ type ArchiveDocumentType =
   | "Transkrip"
   | "Berita Acara Sidang";
 
-type ArchiveDocumentStatusKey =
-  | "menunggu verifikasi"
-  | "terverifikasi"
-  | "tidak terverifikasi";
-type ArchiveDocumentStatus =
-  | "Menunggu Verifikasi"
-  | "Terverifikasi"
-  | "Tidak Terverifikasi";

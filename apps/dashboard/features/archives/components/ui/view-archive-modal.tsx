@@ -28,19 +28,22 @@ import {
 } from "lucide-react";
 import React, { Dispatch, useState } from "react";
 import { Document, Page } from "@/shared/lib/react-pdf";
+import { ARCHIVE_DOCUMENT_TYPE } from "@/features/archives/constants/archive-document";
 import {
-  ARCHIVE_DOCUMENT_TYPE,
-  getArchiveDocumentStatusLabel,
-} from "@/features/archives/constants/archive-document";
+  DOCUMENT_STATUS_LABEL,
+  resolveDocumentStatus,
+} from "@/features/documents/types/document-status";
 
 export const ViewArchiveModal = ({
   id,
   open,
   onOpenChange,
+  showTrigger = true,
 }: {
   id: number;
   open?: boolean;
   onOpenChange?: Dispatch<React.SetStateAction<boolean>>;
+  showTrigger?: boolean;
 }) => {
   const [numPages, setNumPages] = useState<number>(0);
   const [pageNumber, setPageNumber] = useState<number>(1);
@@ -87,9 +90,13 @@ export const ViewArchiveModal = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button variant="ghost" className="justify-start" />}>
-        <Eye /> Lihat Detail
-      </DialogTrigger>
+      {showTrigger && (
+        <DialogTrigger
+          render={<Button variant="ghost" className="justify-start" />}
+        >
+          <Eye /> Lihat Detail
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-2xl md:max-w-3xl lg:max-w-6xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="flex-row gap-4 px-6 pt-6 pb-4 shrink-0">
           <FileText className="size-10 md:size-12" />
@@ -106,7 +113,7 @@ export const ViewArchiveModal = ({
                 }
               </Badge>
               <Badge variant="default">
-                {getArchiveDocumentStatusLabel(data?.data?.status)}
+                {DOCUMENT_STATUS_LABEL[resolveDocumentStatus(data?.data?.status)]}
               </Badge>
             </DialogDescription>
           </div>
