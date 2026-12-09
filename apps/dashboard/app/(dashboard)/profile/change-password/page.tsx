@@ -33,7 +33,6 @@ export default function ChangePasswordPage() {
       <div className="grid grid-cols-[1fr_auto] gap-4">
         <Card>
           <CardContent>
-            {/* TODO: pindah ke logic form untuk menggunakan field context dan component Password */}
             <Field>
               <FieldLabel>
                 Password Lama <span className="text-red-500">*</span>
