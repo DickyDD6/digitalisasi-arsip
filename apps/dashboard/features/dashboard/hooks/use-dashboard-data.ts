@@ -3,7 +3,6 @@ import { dashboardQueries } from "../queries/dashboard.queries";
 import type {
   YearlyStat,
   DocumentTypeStat,
-  QCStaffStat,
   NotificationItem,
 } from "../types/dashboard.types";
 
@@ -307,72 +306,12 @@ export function useDashboardData(startDate?: string, endDate?: string) {
     ];
   })();
 
-  // 3. QC Staff Performance Breakdown (Support Full 24 Staff Members with Online Realtime Tracking)
-  const qcStaffData: QCStaffStat[] = (() => {
-    const rawQC = (globalDocApi as unknown as Record<string, unknown>)
-      ?.qc_staff_stats as QCStaffStat[] | undefined;
-    if (Array.isArray(rawQC) && rawQC.length > 0) {
-      return rawQC;
-    }
-
-    const staffNames = [
-      "Budi Santoso",
-      "Siti Rahma",
-      "Ahmad Hidayat",
-      "Dewi Lestari",
-      "Rian Pratama",
-      "Eka Wijaya",
-      "Fajri Ramadhan",
-      "Gita Gutawa",
-      "Hendra Kurniawan",
-      "Indah Permata",
-      "Joko Widodo",
-      "Kiki Amalia",
-      "Lukman Hakim",
-      "Maya Septha",
-      "Nanda Putri",
-      "Oki Setiana",
-      "Putri Marino",
-      "Qori Sandioriva",
-      "Rizky Febian",
-      "Sandiaga Uno",
-      "Tania Putri",
-      "Umar Faruq",
-      "Vina Panduwinata",
-      "Wawan Setiawan",
-    ];
-
-    const totalStaff = userApi?.total_users || 24;
-
-    return Array.from({ length: totalStaff }, (_, idx) => {
-      const name = staffNames[idx % staffNames.length]!;
-      const isOnline = idx < 6; // 6 staff currently online
-      const verifiedCount = Math.max(1, Math.round((24 - idx) * 3.5));
-      const rejectedCount = idx % 5 === 0 ? 1 : 0;
-      const successRate = `${Math.min(100, Math.max(90, 100 - idx * 0.4)).toFixed(0)}%`;
-
-      return {
-        id: idx + 1,
-        staff: name,
-        role: idx % 2 === 0 ? "Verifikator Utama (QC)" : "Staff QC Akademik",
-        email: `${name.toLowerCase().replace(/\s+/g, ".")}@unpas.ac.id`,
-        terverifikasi: verifiedCount,
-        ditolak: rejectedCount,
-        avgTime: `${(0.8 + (idx % 4) * 0.3).toFixed(1)} Hari`,
-        successRate,
-        isOnline,
-        lastSeen: isOnline ? "Aktif Sekarang" : `${(idx + 1) * 12} menit lalu`,
-      };
-    });
-  })();
-
   return {
     isLoading,
     primaryMetrics,
     secondaryMetrics,
     yearlyStats,
     documentTypes,
-    qcStaffData,
     notificationsData: apiNotifications,
     refetch: () => {
       reportsStatsQuery.refetch();
