@@ -1,3 +1,7 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { systemSettingsQueries } from "@/features/system-settings/queries/system-settings.queries";
 import {
   PageDescription,
   PageHeader,
@@ -30,7 +34,7 @@ import {
   Shield,
 } from "lucide-react";
 
-const faqItems = [
+const buildFaqItems = (maxUploadSize: string, allowedTypes: string) => [
   {
     id: "item-1",
     question: "Bagaimana cara mengakses sistem pengarsipan digital?",
@@ -55,15 +59,16 @@ const faqItems = [
   {
     id: "item-4",
     question: "Berapa ukuran maksimal file yang dapat diunggah?",
-    answer: "Ukuran maksimal file yang dapat diunggah adalah 50MB per dokumen.",
+    answer: `Ukuran maksimal file yang dapat diunggah adalah ${maxUploadSize} per dokumen.`,
     category: "Umum",
   },
   {
     id: "item-5",
     question: "Apa format file yang didukung oleh sistem?",
-    answer: "Sistem mendukung format PDF, DOC, DOCX, XLS, XLSX, dan JPG.",
+    answer: `Sistem mendukung format ${allowedTypes}.`,
     category: "Umum",
   },
+
   {
     id: "item-6",
     question: "Bagaimana cara mengorganisir dokumen dalam kategori?",
@@ -206,6 +211,21 @@ const faqItems = [
 ];
 
 export default function HelpPage() {
+  const { data: settings } = useQuery(systemSettingsQueries.settings());
+
+  const maxUploadSize = settings?.max_upload_size_mb
+    ? `${settings.max_upload_size_mb} MB`
+    : "sesuai batas yang ditetapkan pengelola";
+  const allowedTypes = settings?.allowed_file_types
+    ? settings.allowed_file_types
+        .split(",")
+        .map((item) => item.trim().toUpperCase())
+        .filter(Boolean)
+        .join(", ")
+    : "PDF, JPG, PNG";
+
+  const faqItems = buildFaqItems(maxUploadSize, allowedTypes);
+
   return (
     <>
       <PageHeader>
@@ -337,7 +357,7 @@ export default function HelpPage() {
                 Pertanyaan yang sering Diajukan (FAQ)
               </p>
               <p className="text-xs text-muted-foreground">
-                11 pertanyaan ditentukan
+                {faqItems.length} pertanyaan tersedia
               </p>
             </CardHeader>
             <CardContent className="w-full min-h-0 overflow-auto">
