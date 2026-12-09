@@ -4,8 +4,8 @@ import {
   PageHeader,
   PageTitle,
 } from "@/shared/components/page-header";
-import { Button } from "@repo/ui/button";
 import { LogActivityContent } from "@/features/log-activity/components/log-activity-content";
+import { ExportLogButton } from "@/features/log-activity/components/export-log-button";
 
 export default function LogActivityPage() {
   return (
@@ -16,7 +16,7 @@ export default function LogActivityPage() {
           Monitoring dan audit trail seluruh aktivitas pengguna
         </PageDescription>
         <PageActions>
-          <Button>Export Log</Button>
+          <ExportLogButton />
         </PageActions>
       </PageHeader>
 
