@@ -29,8 +29,8 @@ import {
 import React, { Dispatch, useState } from "react";
 import { Document, Page } from "@/shared/lib/react-pdf";
 import {
-  ARCHIVE_DOCUMENT_STATUS,
   ARCHIVE_DOCUMENT_TYPE,
+  getArchiveDocumentStatusLabel,
 } from "@/features/archives/constants/archive-document";
 
 export const ViewArchiveModal = ({
@@ -87,10 +87,8 @@ export const ViewArchiveModal = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger>
-        <Button variant="ghost" className="justify-start">
-          <Eye /> Lihat Detail
-        </Button>
+      <DialogTrigger render={<Button variant="ghost" className="justify-start" />}>
+        <Eye /> Lihat Detail
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl md:max-w-3xl lg:max-w-6xl h-[90vh] flex flex-col p-0">
         <DialogHeader className="flex-row gap-4 px-6 pt-6 pb-4 shrink-0">
@@ -108,11 +106,7 @@ export const ViewArchiveModal = ({
                 }
               </Badge>
               <Badge variant="default">
-                {
-                  ARCHIVE_DOCUMENT_STATUS[
-                    data?.data?.status as ArchiveDocumentStatusKey
-                  ]
-                }
+                {getArchiveDocumentStatusLabel(data?.data?.status)}
               </Badge>
             </DialogDescription>
           </div>

@@ -6,8 +6,8 @@ import { ColumnDef } from "@tanstack/react-table";
 import { DataTableViewOptions } from "@repo/ui/data-table";
 import { ActionDropdownArchive } from "../components/ui/action-dropdown-archive";
 import {
-  ARCHIVE_DOCUMENT_STATUS,
   ARCHIVE_DOCUMENT_TYPE,
+  getArchiveDocumentStatusLabel,
 } from "@/features/archives/constants/archive-document";
 
 export const archiveTableColumns: ColumnDef<ArchiveDocument>[] = [
@@ -93,8 +93,7 @@ export const archiveTableColumns: ColumnDef<ArchiveDocument>[] = [
 
       return (
         <Badge variant={badgeVariant}>
-          {ARCHIVE_DOCUMENT_STATUS[status as ArchiveDocumentStatusKey] ||
-            status}
+          {getArchiveDocumentStatusLabel(status)}
         </Badge>
       );
     },
