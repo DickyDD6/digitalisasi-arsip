@@ -46,7 +46,7 @@ export function UploadDocumentView() {
 
     if (!documentType || !file) {
       toast.error("Format tidak lengkap", {
-        description: "Pilih jenis dokumen dan unggah file PDF terlebih dahulu.",
+        description: "Pilih jenis dokumen dan unggah file terlebih dahulu.",
       });
       return;
     }

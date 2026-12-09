@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { systemSettingsQueries } from "@/features/system-settings/queries/system-settings.queries";
 import {
@@ -222,9 +223,20 @@ export default function HelpPage() {
         .map((item) => item.trim().toUpperCase())
         .filter(Boolean)
         .join(", ")
-    : "PDF, JPG, PNG";
+    : "PDF";
 
   const faqItems = buildFaqItems(maxUploadSize, allowedTypes);
+
+  const [query, setQuery] = useState("");
+  const keyword = query.trim().toLowerCase();
+  const filteredItems = keyword
+    ? faqItems.filter(
+        (item) =>
+          item.question.toLowerCase().includes(keyword) ||
+          item.answer.toLowerCase().includes(keyword) ||
+          item.category.toLowerCase().includes(keyword),
+      )
+    : faqItems;
 
   return (
     <>
@@ -240,7 +252,11 @@ export default function HelpPage() {
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>
-        <InputGroupInput placeholder="Cari pertanyaan atau topik bantuan..." />
+        <InputGroupInput
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Cari pertanyaan atau topik bantuan..."
+        />
       </InputGroup>
 
       <div className="flex gap-4">
@@ -357,7 +373,7 @@ export default function HelpPage() {
                 Pertanyaan yang sering Diajukan (FAQ)
               </p>
               <p className="text-xs text-muted-foreground">
-                {faqItems.length} pertanyaan tersedia
+                {filteredItems.length} pertanyaan tersedia
               </p>
             </CardHeader>
             <CardContent className="w-full min-h-0 overflow-auto">
@@ -371,7 +387,7 @@ export default function HelpPage() {
                   "Keamanan",
                 ].map((category) => (
                   <TabsContent value={category} key={category} className="mt-0">
-                    {faqItems
+                    {filteredItems
                       .filter(
                         (item) =>
                           category === "Semua" || item.category === category,
@@ -387,6 +403,14 @@ export default function HelpPage() {
                           </AccordionContent>
                         </AccordionItem>
                       ))}
+                    {filteredItems.filter(
+                      (item) =>
+                        category === "Semua" || item.category === category,
+                    ).length === 0 && (
+                      <p className="text-xs text-muted-foreground py-4">
+                        Tidak ada pertanyaan yang cocok dengan pencarian.
+                      </p>
+                    )}
                   </TabsContent>
                 ))}
               </Accordion>
