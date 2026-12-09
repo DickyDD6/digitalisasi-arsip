@@ -19,6 +19,7 @@ enum AuditAction: string
     case LOGOUT = 'logout';
     case UPDATE_SETTINGS = 'update_settings';
     case CREATE_PRODI = 'create_prodi';
+    case CHANGE_PASSWORD = 'change_password';
 
     /**
      * Get the label for the action.
@@ -41,6 +42,7 @@ enum AuditAction: string
             self::LOGOUT => 'Keluar',
             self::UPDATE_SETTINGS => 'Update Pengaturan',
             self::CREATE_PRODI => 'Tambah Prodi',
+            self::CHANGE_PASSWORD => 'Ubah Password',
         };
     }
 
@@ -52,7 +54,7 @@ enum AuditAction: string
         return match ($this) {
             self::VERIFY_DOCUMENT, self::CREATE_USER, self::LOGIN => 'success',
             self::REJECT_DOCUMENT, self::DELETE_USER, self::DELETE_DOCUMENT, self::REVOKE_VERIFICATION => 'danger',
-            self::UPLOAD_DOCUMENT, self::UPDATE_USER, self::UPDATE_DOCUMENT, self::UPDATE_SETTINGS => 'primary',
+            self::UPLOAD_DOCUMENT, self::UPDATE_USER, self::UPDATE_DOCUMENT, self::UPDATE_SETTINGS, self::CHANGE_PASSWORD => 'primary',
             self::CREATE_PRODI => 'info',
             default => 'secondary',
         };
