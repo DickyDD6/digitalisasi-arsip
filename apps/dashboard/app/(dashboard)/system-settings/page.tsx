@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Settings, Bell, HardDrive, Save, CheckCircle2 } from "lucide-react";
+import {
+  Settings,
+  Bell,
+  HardDrive,
+  RefreshCw,
+  AlertTriangle,
+} from "lucide-react";
 import { authQueries } from "@/features/auth/queries/auth.queries";
+import { systemSettingsQueries } from "@/features/system-settings/queries/system-settings.queries";
 import { BackupPanel } from "@/features/backups/components/backup-panel";
 import {
   Card,
@@ -15,10 +22,102 @@ import {
 } from "@repo/ui/card";
 import { Button } from "@repo/ui/button";
 import { Badge } from "@repo/ui/badge";
+import { Skeleton } from "@repo/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { toast } from "sonner";
 
 type SettingsTab = "role-settings" | "notifications" | "system";
+
+/** Label ramah untuk key pengaturan dari API. */
+const SETTING_LABELS: Record<string, string> = {
+  app_name: "Nama Aplikasi",
+  max_upload_size_mb: "Batas Maksimal Ukuran File",
+  allowed_file_types: "Ekstensi File Diizinkan",
+  notification_email_enabled: "Notifikasi Email",
+};
+
+function formatSettingValue(key: string, value: string) {
+  if (key === "max_upload_size_mb") return `${value} MB`;
+  if (key === "allowed_file_types") {
+    return value
+      .split(",")
+      .map((item) => item.trim().toUpperCase())
+      .filter(Boolean)
+      .join(", ");
+  }
+  if (value === "true") return "AKTIF";
+  if (value === "false") return "NONAKTIF";
+  return value;
+}
+
+function isActiveValue(value: string) {
+  return value === "true";
+}
+
+function SettingsRows({
+  entries,
+  isLoading,
+  isError,
+}: {
+  entries: [string, string][];
+  isLoading: boolean;
+  isError: boolean;
+}) {
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {[1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-14 w-full rounded-lg" />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <p className="text-xs text-rose-600 flex items-center gap-1.5">
+        <AlertTriangle className="w-3.5 h-3.5" />
+        Gagal memuat pengaturan dari server.
+      </p>
+    );
+  }
+
+  if (entries.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Belum ada pengaturan yang tersimpan di server.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {entries.map(([key, value]) => (
+        <div
+          key={key}
+          className="flex items-center justify-between gap-4 p-3 rounded-lg border"
+        >
+          <div>
+            <p className="font-semibold text-foreground">
+              {SETTING_LABELS[key] ?? key}
+            </p>
+            <p className="text-muted-foreground font-mono text-[11px]">{key}</p>
+          </div>
+          <Badge
+            variant="secondary"
+            className={
+              isActiveValue(value)
+                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                : "bg-muted text-foreground"
+            }
+          >
+            {formatSettingValue(key, value)}
+          </Badge>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function SystemSettingPage() {
   return (
@@ -45,7 +144,12 @@ function SystemSettingsContent() {
         ? "notifications"
         : "role-settings";
 
-  const [saving, setSaving] = useState(false);
+  const settingsQuery = useQuery(systemSettingsQueries.settings());
+  const settings = settingsQuery.data ?? {};
+  const entries = Object.entries(settings);
+  const notificationEntries = entries.filter(([key]) =>
+    key.startsWith("notification"),
+  );
 
   const handleTabChange = (value: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -53,12 +157,17 @@ function SystemSettingsContent() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  const handleSave = () => {
-    setSaving(true);
-    setTimeout(() => {
-      setSaving(false);
-      toast.success("Pengaturan berhasil disimpan.");
-    }, 600);
+  const handleRefresh = async () => {
+    const result = await settingsQuery.refetch();
+
+    if (result.isError) {
+      toast.error("Gagal memuat pengaturan", {
+        description: "Periksa koneksi ke server lalu coba lagi.",
+      });
+      return;
+    }
+
+    toast.success("Pengaturan dimuat ulang dari server.");
   };
 
   return (
@@ -80,21 +189,21 @@ function SystemSettingsContent() {
                 </Badge>
               </div>
               <CardDescription className="text-sm text-muted-foreground mt-1">
-                Konfigurasi preferensi sistem, notifikasi, dan parameter peran
-                pengguna
+                {settings.app_name
+                  ? `Konfigurasi ${settings.app_name}`
+                  : "Konfigurasi preferensi sistem, notifikasi, dan parameter peran pengguna"}
               </CardDescription>
             </div>
             <Button
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-[#F54A00] hover:bg-[#d64100] text-white shadow-sm font-medium gap-2 self-start md:self-auto"
+              onClick={handleRefresh}
+              disabled={settingsQuery.isFetching}
+              variant="outline"
+              className="gap-2 self-start md:self-auto"
             >
-              {saving ? (
-                <CheckCircle2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-              Simpan Pengaturan
+              <RefreshCw
+                className={`w-4 h-4 ${settingsQuery.isFetching ? "animate-spin" : ""}`}
+              />
+              Muat Ulang
             </Button>
           </div>
         </CardHeader>
@@ -108,7 +217,7 @@ function SystemSettingsContent() {
             className="text-xs font-medium gap-2"
           >
             <Settings className="w-3.5 h-3.5" />
-            Preferensi Peran ({role.toUpperCase()})
+            Konfigurasi Sistem
           </TabsTrigger>
           <TabsTrigger
             value="notifications"
@@ -125,196 +234,25 @@ function SystemSettingsContent() {
           )}
         </TabsList>
 
-        {/* Tab 1: Role-Specific Settings */}
+        {/* Tab 1: Konfigurasi Sistem */}
         <TabsContent value="role-settings" className="mt-4 space-y-4">
-          {role === "manager" && (
-            <Card className="border border-border/60 shadow-sm">
-              <CardHeader className="p-5">
-                <CardTitle className="text-base font-semibold">
-                  Pengaturan Manajer Arsip
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Kebijakan retensi dokumen, batas verifikasi, dan kontrol hak
-                  akses
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-5 pt-0 space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Batas Waktu Peringatan Verifikasi QC
-                    </p>
-                    <p className="text-muted-foreground">
-                      Beri peringatan jika dokumen pending &gt; 3 hari
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-emerald-100 text-emerald-700"
-                  >
-                    AKTIF
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Retensi Arsip Digital
-                    </p>
-                    <p className="text-muted-foreground">
-                      Simpan arsip aktif periode 2000-2010 secara permanen
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-[#F54A00]/10 text-[#F54A00]"
-                  >
-                    PERMANEN
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {role === "qc" && (
-            <Card className="border border-border/60 shadow-sm">
-              <CardHeader className="p-5">
-                <CardTitle className="text-base font-semibold">
-                  Pengaturan Quality Control (QC)
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Parameter verifikasi dan penandaan otomatis kesalahan dokumen
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-5 pt-0 space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Pemeriksaan OCR Otomatis
-                    </p>
-                    <p className="text-muted-foreground">
-                      Deteksi teks nama &amp; NPM otomatis saat verifikasi
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-emerald-100 text-emerald-700"
-                  >
-                    AKTIF
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Catatan Penolakan Wajib
-                    </p>
-                    <p className="text-muted-foreground">
-                      Wajib mengisi alasan saat menolak dokumen uploader
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-emerald-100 text-emerald-700"
-                  >
-                    AKTIF
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {role === "uploader" && (
-            <Card className="border border-border/60 shadow-sm">
-              <CardHeader className="p-5">
-                <CardTitle className="text-base font-semibold">
-                  Pengaturan Uploader Dokumen
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Format default unggahan dan kompresi file
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-5 pt-0 space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Kompresi PDF Otomatis
-                    </p>
-                    <p className="text-muted-foreground">
-                      Optimalkan ukuran file PDF yang diunggah
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-emerald-100 text-emerald-700"
-                  >
-                    AKTIF
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Validasi Ekstensi File (PDF/PNG)
-                    </p>
-                    <p className="text-muted-foreground">
-                      Batasi jenis file hanya PDF dan PNG
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-emerald-100 text-emerald-700"
-                  >
-                    AKTIF
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {role === "sbap" && (
-            <Card className="border border-border/60 shadow-sm">
-              <CardHeader className="p-5">
-                <CardTitle className="text-base font-semibold">
-                  Pengaturan Staff Biro Akademik (SBAP)
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Format pengunduhan dan watermarking cetak transkrip
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-5 pt-0 space-y-4 text-xs">
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Watermark Resmi FT Unpas
-                    </p>
-                    <p className="text-muted-foreground">
-                      Cetak stempel watermark resmi pada unduhan dokumen
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-emerald-100 text-emerald-700"
-                  >
-                    AKTIF
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-lg border">
-                  <div>
-                    <p className="font-semibold text-foreground">
-                      Format Default Unduhan Bulk
-                    </p>
-                    <p className="text-muted-foreground">
-                      Kemasi multiple dokumen dalam format ZIP
-                    </p>
-                  </div>
-                  <Badge
-                    variant="secondary"
-                    className="bg-blue-100 text-blue-700"
-                  >
-                    ZIP FORMAT
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          <Card className="border border-border/60 shadow-sm">
+            <CardHeader className="p-5">
+              <CardTitle className="text-base font-semibold">
+                Nilai Pengaturan Aktif
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Data langsung dari GET /api/system-settings
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 pt-0 text-xs">
+              <SettingsRows
+                entries={entries}
+                isLoading={settingsQuery.isLoading}
+                isError={settingsQuery.isError}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Tab 2: Notification Settings */}
@@ -325,42 +263,15 @@ function SystemSettingsContent() {
                 Pengaturan Notifikasi Sistem
               </CardTitle>
               <CardDescription className="text-xs">
-                Kelola notifikasi yang tampil pada lonceng navbar
+                Nilai notifikasi yang tersimpan di server
               </CardDescription>
             </CardHeader>
-            <CardContent className="p-5 pt-0 space-y-4 text-xs">
-              <div className="flex items-center justify-between p-3 rounded-lg border">
-                <div>
-                  <p className="font-semibold text-foreground">
-                    Notifikasi Lonceng Navbar
-                  </p>
-                  <p className="text-muted-foreground">
-                    Tampilkan indikator angka notifikasi belum dibaca
-                  </p>
-                </div>
-                <Badge
-                  variant="secondary"
-                  className="bg-emerald-100 text-emerald-700"
-                >
-                  AKTIF
-                </Badge>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-lg border">
-                <div>
-                  <p className="font-semibold text-foreground">
-                    Notifikasi Perubahan Status Dokumen
-                  </p>
-                  <p className="text-muted-foreground">
-                    Terima info saat dokumen diverifikasi / ditolak
-                  </p>
-                </div>
-                <Badge
-                  variant="secondary"
-                  className="bg-emerald-100 text-emerald-700"
-                >
-                  AKTIF
-                </Badge>
-              </div>
+            <CardContent className="p-5 pt-0 text-xs">
+              <SettingsRows
+                entries={notificationEntries}
+                isLoading={settingsQuery.isLoading}
+                isError={settingsQuery.isError}
+              />
             </CardContent>
           </Card>
         </TabsContent>
