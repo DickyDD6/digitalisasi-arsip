@@ -13,6 +13,7 @@ import {
 import { authQueries } from "@/features/auth/queries/auth.queries";
 import { systemSettingsQueries } from "@/features/system-settings/queries/system-settings.queries";
 import { BackupPanel } from "@/features/backups/components/backup-panel";
+import { ProdiPanel } from "@/features/master-data/components/prodi-panel";
 import {
   Card,
   CardContent,
@@ -253,6 +254,8 @@ function SystemSettingsContent() {
               />
             </CardContent>
           </Card>
+
+          {role === "manager" && <ProdiPanel />}
         </TabsContent>
 
         {/* Tab 2: Notification Settings */}
