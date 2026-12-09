@@ -4,13 +4,18 @@ import { Download } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { auditLogService } from "../services/audit-log.service";
 
-export function ExportLogButton() {
+interface ExportLogButtonProps {
+  /** Kode aksi yang sedang aktif pada filter; ikut dikirim ke endpoint export. */
+  action?: string;
+}
+
+export function ExportLogButton({ action }: ExportLogButtonProps) {
   return (
     <Button
       variant="outline"
       onClick={() =>
         window.open(
-          auditLogService.exportUrl(),
+          auditLogService.exportUrl({ action }),
           "_blank",
           "noopener,noreferrer",
         )

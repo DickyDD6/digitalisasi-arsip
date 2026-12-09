@@ -48,10 +48,15 @@ const ACTION_FILTERS = [
 
 const PER_PAGE = 20;
 
-export const LogActivityContent = () => {
-  const [filterAction, setFilterAction] = useState<string | undefined>(
-    undefined,
-  );
+interface LogActivityContentProps {
+  filterAction?: string;
+  onFilterActionChange: (value: string | undefined) => void;
+}
+
+export const LogActivityContent = ({
+  filterAction,
+  onFilterActionChange,
+}: LogActivityContentProps) => {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -78,7 +83,7 @@ export const LogActivityContent = () => {
   const isListLoading = listQuery.isLoading;
 
   const applyFilter = (value: string | undefined) => {
-    setFilterAction(value);
+    onFilterActionChange(value);
     setPage(1);
   };
 
@@ -89,7 +94,7 @@ export const LogActivityContent = () => {
   };
 
   const resetFilter = () => {
-    setFilterAction(undefined);
+    onFilterActionChange(undefined);
     setSearchInput("");
     setSearch("");
     setPage(1);
