@@ -2,6 +2,9 @@ import { http } from "@/shared/lib/http";
 import type {
   ArchiveListParams,
   ArchiveListResponse,
+  TrashedDocument,
+  TrashedListParams,
+  TrashedListResponse,
 } from "../types/archive.types";
 
 export const archiveService = {
@@ -30,6 +33,30 @@ export const archiveService = {
       reason ? { reason } : {},
     );
     return data.data;
+  },
+
+  /** Daftar dokumen yang sudah dipindah ke tempat sampah (Manager only). */
+  getTrashedDocuments: async (
+    params: TrashedListParams = {},
+  ): Promise<TrashedListResponse> => {
+    const { data } = await http.get<TrashedListResponse>(
+      "/api/documents/trashed",
+      { params },
+    );
+    return data;
+  },
+
+  /** Pulihkan dokumen dari tempat sampah (Manager only). */
+  restoreTrashedDocument: async (id: number): Promise<TrashedDocument> => {
+    const { data } = await http.post<ApiResponse<TrashedDocument>>(
+      `/api/documents/${id}/restore`,
+    );
+    return data.data;
+  },
+
+  /** Hapus dokumen dan berkasnya secara permanen (Manager only). */
+  forceDeleteTrashedDocument: async (id: number): Promise<void> => {
+    await http.delete(`/api/documents/${id}/force-delete`);
   },
 
   getFilterOptions: async (totalHint = 1000): Promise<ArchiveDocument[]> => {

@@ -11,6 +11,7 @@ import {
   FileX,
   Clock,
   Search,
+  Trash2,
 } from "lucide-react";
 import React from "react";
 import { UserRole } from "@/config/rbac/rbac.config";
@@ -36,6 +37,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: "Pengelolaan Arsip",
     link: "/manage-archive",
     icon: FolderArchive,
+    allowedRoles: ["manager"],
+  },
+  {
+    label: "Tempat Sampah",
+    link: "/trash",
+    icon: Trash2,
     allowedRoles: ["manager"],
   },
   {

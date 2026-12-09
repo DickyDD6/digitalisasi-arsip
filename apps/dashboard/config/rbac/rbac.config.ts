@@ -11,6 +11,7 @@ export interface SidebarMenuItemConfig {
 export const ROLE_PERMISSIONS: Record<string, UserRole[]> = {
   "/": ["manager", "qc", "uploader", "sbap"],
   "/manage-archive": ["manager"],
+  "/trash": ["manager"],
   "/verification": ["qc", "manager"],
   "/verification-history": ["qc", "manager"],
   "/verified-documents": ["qc", "manager"],
