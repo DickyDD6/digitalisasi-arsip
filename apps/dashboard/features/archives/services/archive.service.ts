@@ -17,6 +17,21 @@ export const archiveService = {
     return data;
   },
 
+  /**
+   * Batalkan verifikasi dokumen (Manager only). Status kembali ke
+   * `menunggu verifikasi` dan metadata verifikasi dibersihkan.
+   */
+  revokeVerification: async (
+    id: number,
+    reason?: string,
+  ): Promise<ArchiveDocument> => {
+    const { data } = await http.post<ApiResponse<ArchiveDocument>>(
+      `/api/documents/${id}/revoke-verification`,
+      reason ? { reason } : {},
+    );
+    return data.data;
+  },
+
   getFilterOptions: async (totalHint = 1000): Promise<ArchiveDocument[]> => {
     const { data } = await http.get<ApiResponse<ArchiveDocument[]>>(
       "/api/documents",

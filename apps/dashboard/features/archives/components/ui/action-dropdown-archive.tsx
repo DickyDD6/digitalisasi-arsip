@@ -8,10 +8,13 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Row } from "@tanstack/react-table";
-import { Eye, MoreHorizontal } from "lucide-react";
+import { Eye, MoreHorizontal, RotateCcw } from "lucide-react";
 import { useState } from "react";
+import { useAuth } from "@/features/auth/hooks/use-auth";
+import { resolveDocumentStatus } from "@/features/documents/types/document-status";
 import { DeleteArchiveModal } from "./delete-archive-modal";
 import { DownloadArchiveModal } from "./download-archive-modal";
+import { RevokeVerificationModal } from "./revoke-verification-modal";
 import { ViewArchiveModal } from "./view-archive-modal";
 
 export const ActionDropdownArchive = ({
@@ -20,6 +23,12 @@ export const ActionDropdownArchive = ({
   row: Row<ArchiveDocument>;
 }) => {
   const [isViewOpen, setIsViewOpen] = useState(false);
+  const [isRevokeOpen, setIsRevokeOpen] = useState(false);
+
+  const { user } = useAuth();
+  const canRevoke =
+    user?.role?.toLowerCase() === "manager" &&
+    resolveDocumentStatus(row.original.status) === "verified";
 
   return (
     <>
@@ -31,6 +40,11 @@ export const ActionDropdownArchive = ({
           <DropdownMenuItem onClick={() => setIsViewOpen(true)}>
             <Eye /> Lihat Detail
           </DropdownMenuItem>
+          {canRevoke && (
+            <DropdownMenuItem onClick={() => setIsRevokeOpen(true)}>
+              <RotateCcw /> Batalkan Verifikasi
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem>
             <DownloadArchiveModal id={row.original.id} />
           </DropdownMenuItem>
@@ -45,6 +59,13 @@ export const ActionDropdownArchive = ({
         open={isViewOpen}
         onOpenChange={setIsViewOpen}
         showTrigger={false}
+      />
+
+      <RevokeVerificationModal
+        id={row.original.id}
+        fileName={row.original.file_name}
+        open={isRevokeOpen}
+        onOpenChange={setIsRevokeOpen}
       />
     </>
   );
