@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { GraduationCap, Loader2, Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   Card,
@@ -36,19 +36,19 @@ import { Skeleton } from "@repo/ui/skeleton";
 import { masterDataQueries } from "../queries/master-data.queries";
 import { useCreateProdi } from "../hooks/use-create-prodi";
 
+const EMPTY_FORM = { code: "", name: "", degree: "S1" };
 const DEGREE_OPTIONS = ["S1", "S2", "S3", "D3", "D4"];
 
 export function ProdiPanel() {
-  const prodisQuery = useQuery(masterDataQueries.prodis());
-  const prodis = prodisQuery.data ?? [];
+  const { data, isLoading, isError } = useQuery(masterDataQueries.prodis());
+  const prodis = data ?? [];
 
   return (
     <Card className="border border-border/60 shadow-sm">
       <CardHeader className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <GraduationCap className="w-4 h-4" />
+            <CardTitle className="text-base font-semibold">
               Program Studi
             </CardTitle>
             <CardDescription className="text-xs">
@@ -59,44 +59,32 @@ export function ProdiPanel() {
         </div>
       </CardHeader>
       <CardContent className="p-5 pt-0 text-xs">
-        {prodisQuery.isLoading && (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-lg" />
-            ))}
-          </div>
-        )}
-
-        {prodisQuery.isError && (
+        {isLoading ? (
+          <Skeleton className="h-24 w-full rounded-lg" />
+        ) : isError ? (
           <p className="text-rose-600">
             Gagal memuat daftar program studi dari server.
           </p>
-        )}
-
-        {!prodisQuery.isLoading &&
-          !prodisQuery.isError &&
-          prodis.length === 0 && (
-            <p className="text-muted-foreground">
-              Belum ada program studi aktif.
-            </p>
-          )}
-
-        <div className="space-y-2">
-          {prodis.map((prodi) => (
-            <div
-              key={prodi.id}
-              className="flex items-center justify-between gap-4 p-3 rounded-lg border"
-            >
-              <div>
-                <p className="font-semibold text-foreground">{prodi.name}</p>
-                <p className="text-muted-foreground font-mono text-[11px]">
-                  {prodi.code}
-                </p>
+        ) : prodis.length === 0 ? (
+          <p className="text-muted-foreground">Belum ada program studi aktif.</p>
+        ) : (
+          <div className="space-y-2">
+            {prodis.map((prodi) => (
+              <div
+                key={prodi.id}
+                className="flex items-center justify-between gap-4 p-3 rounded-lg border"
+              >
+                <div>
+                  <p className="font-semibold text-foreground">{prodi.name}</p>
+                  <p className="text-muted-foreground font-mono text-[11px]">
+                    {prodi.code}
+                  </p>
+                </div>
+                <Badge variant="secondary">{prodi.degree}</Badge>
               </div>
-              <Badge variant="secondary">{prodi.degree}</Badge>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -104,45 +92,34 @@ export function ProdiPanel() {
 
 function AddProdiDialog() {
   const [open, setOpen] = useState(false);
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [degree, setDegree] = useState("S1");
+  const [form, setForm] = useState(EMPTY_FORM);
+  const { mutate, isPending } = useCreateProdi();
 
-  const { mutateAsync, isPending } = useCreateProdi();
+  const update = (field: keyof typeof EMPTY_FORM, value: string) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
 
-  const resetForm = () => {
-    setCode("");
-    setName("");
-    setDegree("S1");
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
 
-    await mutateAsync(
-      { code: code.trim(), name: name.trim(), degree },
+    mutate(
+      { code: form.code.trim(), name: form.name.trim(), degree: form.degree },
       {
         onSuccess: (prodi) => {
           toast.success(`${prodi.name} berhasil ditambahkan.`);
-          resetForm();
           setOpen(false);
         },
         onError: (err) => {
-          if (isAxiosError(err) && err.response?.status === 422) {
-            const errors = err.response.data?.errors as
-              | Record<string, string[]>
-              | undefined;
-            const firstError = errors ? Object.values(errors)[0]?.[0] : null;
-
-            toast.error("Data program studi tidak valid", {
-              description:
-                firstError ?? err.response.data?.message ?? "Periksa isian form.",
-            });
-            return;
-          }
+          const errors = isAxiosError(err)
+            ? (err.response?.data?.errors as
+                | Record<string, string[]>
+                | undefined)
+            : undefined;
+          const message = errors
+            ? Object.values(errors)[0]?.[0]
+            : undefined;
 
           toast.error("Gagal menambah program studi", {
-            description: "Coba lagi beberapa saat.",
+            description: message ?? "Coba lagi beberapa saat.",
           });
         },
       },
@@ -154,7 +131,8 @@ function AddProdiDialog() {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) resetForm();
+        // Form selalu kosong saat dialog dibuka.
+        if (next) setForm(EMPTY_FORM);
       }}
     >
       <DialogTrigger render={<Button size="sm" className="gap-1.5" />}>
@@ -172,13 +150,11 @@ function AddProdiDialog() {
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <Field>
-            <FieldLabel htmlFor="prodi-code">
-              Kode <span className="text-red-500">*</span>
-            </FieldLabel>
+            <FieldLabel htmlFor="prodi-code">Kode</FieldLabel>
             <Input
               id="prodi-code"
-              value={code}
-              onChange={(event) => setCode(event.target.value.toUpperCase())}
+              value={form.code}
+              onChange={(event) => update("code", event.target.value.toUpperCase())}
               placeholder="Contoh: TS"
               maxLength={20}
               required
@@ -186,13 +162,11 @@ function AddProdiDialog() {
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="prodi-name">
-              Nama Program Studi <span className="text-red-500">*</span>
-            </FieldLabel>
+            <FieldLabel htmlFor="prodi-name">Nama Program Studi</FieldLabel>
             <Input
               id="prodi-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
+              value={form.name}
+              onChange={(event) => update("name", event.target.value)}
               placeholder="Contoh: Teknik Sipil"
               maxLength={100}
               required
@@ -200,10 +174,10 @@ function AddProdiDialog() {
           </Field>
 
           <Field>
-            <FieldLabel>Jenjang <span className="text-red-500">*</span></FieldLabel>
+            <FieldLabel>Jenjang</FieldLabel>
             <Select
-              value={degree}
-              onValueChange={(value) => setDegree(value ?? "S1")}
+              value={form.degree}
+              onValueChange={(value) => value && update("degree", value)}
             >
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Pilih jenjang" />
