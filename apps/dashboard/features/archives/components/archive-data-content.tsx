@@ -11,7 +11,7 @@ import { archiveTableColumns } from "./archive-table-columns";
 import { DataTableArchive } from "./data-table-archive";
 import { useArchiveTable } from "../hooks/use-archive-table";
 import { masterDataQueries } from "@/features/master-data/queries/master-data.queries";
-import { ARCHIVE_DOCUMENT_STATUS } from "@/features/archives/constants/archive-document";
+import { ARCHIVE_STATUS_FILTER_OPTIONS } from "@/features/archives/constants/archive-document";
 
 export function ArchiveDataContent() {
   const {
@@ -67,9 +67,7 @@ export function ArchiveDataContent() {
             value: type.code,
             label: type.name,
           })),
-          status: Object.entries(ARCHIVE_DOCUMENT_STATUS).map(
-            ([value, label]) => ({ value, label }),
-          ),
+          status: [...ARCHIVE_STATUS_FILTER_OPTIONS],
           mata_kuliah: filterOptionsData
             ? Array.from(
                 new Set(filterOptionsData.map((item) => item.mata_kuliah)),
