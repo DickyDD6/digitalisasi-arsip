@@ -106,11 +106,9 @@ export const ViewArchiveModal = ({
             </DialogTitle>
             <DialogDescription className="space-x-2">
               <Badge variant="secondary">
-                {
-                  ARCHIVE_DOCUMENT_TYPE[
-                    data?.data?.document_type as ArchiveDocumentTypeKey
-                  ]
-                }
+                {ARCHIVE_DOCUMENT_TYPE[
+                  data?.data?.document_type as ArchiveDocumentTypeKey
+                ] || data?.data?.document_type || "-"}
               </Badge>
               <Badge variant="default">
                 {DOCUMENT_STATUS_LABEL[resolveDocumentStatus(data?.data?.status)]}

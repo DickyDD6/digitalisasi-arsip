@@ -206,7 +206,7 @@ export default function DownloadHistoryPage() {
                         {item.npm || item.student_number || "-"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {item.prodi || "Teknik Informatika"}
+                        {item.prodi || "-"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {new Date(item.created_at).toLocaleDateString("id-ID", {
