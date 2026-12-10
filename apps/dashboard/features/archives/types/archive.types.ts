@@ -12,6 +12,19 @@ export interface ArchiveListParams {
 
 export type ArchiveListResponse = ApiResponse<ArchiveDocument[]>;
 
+/**
+ * Field metadata yang boleh diubah lewat `PUT /api/documents/{id}`.
+ * API menolak `file` dan `document_type`.
+ */
+export interface ArchiveMetadataPayload {
+  prodi?: string;
+  tahun_ajaran?: string;
+  mata_kuliah?: string;
+  kelas?: string;
+  npm?: string;
+  tahun_lulus?: string;
+}
+
 export interface TrashedListParams {
   page?: number;
   per_page?: number;

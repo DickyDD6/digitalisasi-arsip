@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Card, CardContent } from "@repo/ui/card";
+import { EditMetadataModal } from "@/features/archives/components/ui/edit-metadata-modal";
 import { ViewArchiveModal } from "@/features/archives/components/ui/view-archive-modal";
 import { useDocumentList } from "../hooks/use-document-list";
 import { useDocumentDownload } from "../hooks/use-document-download";
@@ -30,6 +31,7 @@ export function UploaderDocumentListView() {
 
   const [selectedDocId, setSelectedDocId] = useState<number | null>(null);
   const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [editDoc, setEditDoc] = useState<ArchiveDocument | null>(null);
 
   const handleView = (id: number) => {
     setSelectedDocId(id);
@@ -55,6 +57,7 @@ export function UploaderDocumentListView() {
             isLoading={isLoading}
             onView={handleView}
             onDownload={handleDownload}
+            onEdit={setEditDoc}
           />
           <DocumentListPagination
             meta={meta}
@@ -69,6 +72,16 @@ export function UploaderDocumentListView() {
           id={selectedDocId}
           open={viewModalOpen}
           onOpenChange={setViewModalOpen}
+        />
+      )}
+
+      {editDoc && (
+        <EditMetadataModal
+          document={editDoc}
+          open={!!editDoc}
+          onOpenChange={(open) => {
+            if (!open) setEditDoc(null);
+          }}
         />
       )}
     </div>

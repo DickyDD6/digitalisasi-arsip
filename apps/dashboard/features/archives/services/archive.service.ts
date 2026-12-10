@@ -2,6 +2,7 @@ import { http } from "@/shared/lib/http";
 import type {
   ArchiveListParams,
   ArchiveListResponse,
+  ArchiveMetadataPayload,
   TrashedDocument,
   TrashedListParams,
   TrashedListResponse,
@@ -18,6 +19,22 @@ export const archiveService = {
       },
     );
     return data;
+  },
+
+  /**
+   * Ubah metadata dokumen. Status dokumen dikembalikan ke
+   * `menunggu verifikasi` oleh API. Uploader hanya boleh untuk
+   * dokumen miliknya yang berstatus ditolak.
+   */
+  updateDocument: async (
+    id: number,
+    payload: ArchiveMetadataPayload,
+  ): Promise<ArchiveDocument> => {
+    const { data } = await http.put<ApiResponse<ArchiveDocument>>(
+      `/api/documents/${id}`,
+      payload,
+    );
+    return data.data;
   },
 
   /**
