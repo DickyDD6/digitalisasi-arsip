@@ -21,6 +21,8 @@ export function ArchiveDataContent() {
     setColumnFilters,
     globalFilter,
     setGlobalFilter,
+    sorting,
+    setSorting,
     data,
     isPending,
     isFetching,
@@ -30,6 +32,8 @@ export function ArchiveDataContent() {
 
   const docTypesQuery = useQuery(masterDataQueries.documentTypes());
   const docTypes = docTypesQuery.data ?? [];
+  const prodisQuery = useQuery(masterDataQueries.prodis());
+  const prodis = prodisQuery.data ?? [];
 
   return (
     <>
@@ -62,10 +66,16 @@ export function ArchiveDataContent() {
         setColumnFilters={setColumnFilters}
         globalFilter={globalFilter}
         setGlobalFilter={setGlobalFilter}
+        sorting={sorting}
+        setSorting={setSorting}
         filterOptions={{
           document_type: docTypes.map((type) => ({
             value: type.code,
             label: type.name,
+          })),
+          prodi: prodis.map((prodi) => ({
+            value: prodi.name,
+            label: prodi.name,
           })),
           status: [...ARCHIVE_STATUS_FILTER_OPTIONS],
           mata_kuliah: filterOptionsData

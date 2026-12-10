@@ -50,6 +50,7 @@ export const archiveTableColumns: ColumnDef<ArchiveDocument>[] = [
     accessorKey: "npm",
     header: "NPM",
     enableColumnFilter: false,
+    enableSorting: false,
     enableHiding: false,
   },
   {
@@ -71,12 +72,18 @@ export const archiveTableColumns: ColumnDef<ArchiveDocument>[] = [
     enableHiding: false,
   },
   {
+    accessorKey: "prodi",
+    header: "Program Studi",
+  },
+  {
     accessorKey: "mata_kuliah",
     header: "Mata Kuliah",
+    enableSorting: false,
   },
   {
     accessorKey: "tahun_ajaran",
     header: "Tahun Ajaran",
+    enableSorting: false,
   },
   {
     accessorKey: "status",
