@@ -104,6 +104,13 @@ const buildFaqItems = (maxUploadSize: string, allowedTypes: string) => [
     category: "Arsip",
   },
   {
+    id: "item-26",
+    question: "Bagaimana cara mengubah metadata dokumen?",
+    answer:
+      "Buka Pengelolaan Arsip, lalu pilih Ubah Metadata pada dokumen. Manager dapat mengubah dokumen dengan status apa pun. Tim Uploader dapat mengubah metadata dokumen miliknya yang berstatus ditolak lewat halaman Daftar Dokumen. Field yang dapat diubah: program studi; untuk dokumen nilai juga tahun ajaran, mata kuliah, dan kelas; untuk transkrip, ijazah, dan berita acara sidang juga NPM dan tahun lulus. File dan jenis dokumen tidak dapat diubah. Setelah disimpan, status dokumen kembali ke Menunggu Verifikasi.",
+    category: "Arsip",
+  },
+  {
     id: "item-11",
     question: "Bagaimana cara mengganti password akun saya?",
     answer:
