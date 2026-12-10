@@ -141,20 +141,67 @@ export const ViewArchiveModal = ({
                   Program Studi
                 </span>
                 <span className="font-medium">
-                  {data?.data?.mata_kuliah || "-"}
+                  {data?.data?.prodi || "-"}
                 </span>
               </Field>
-              <Field
-                orientation={"horizontal"}
-                className="justify-between border-b"
-              >
-                <span className="font-sm text-muted-foreground">
-                  Tahun Lulus
-                </span>
-                <span className="font-medium">
-                  {data?.data?.tahun_lulus || "-"}
-                </span>
-              </Field>
+              {data?.data?.document_type === "nilai" ? (
+                <>
+                  <Field
+                    orientation={"horizontal"}
+                    className="justify-between border-b"
+                  >
+                    <span className="font-sm text-muted-foreground">
+                      Tahun Ajaran
+                    </span>
+                    <span className="font-medium">
+                      {data?.data?.tahun_ajaran || "-"}
+                    </span>
+                  </Field>
+                  <Field
+                    orientation={"horizontal"}
+                    className="justify-between border-b"
+                  >
+                    <span className="font-sm text-muted-foreground">
+                      Mata Kuliah
+                    </span>
+                    <span className="font-medium">
+                      {data?.data?.mata_kuliah || "-"}
+                    </span>
+                  </Field>
+                  <Field
+                    orientation={"horizontal"}
+                    className="justify-between border-b"
+                  >
+                    <span className="font-sm text-muted-foreground">Kelas</span>
+                    <span className="font-medium">
+                      {data?.data?.kelas || "-"}
+                    </span>
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field
+                    orientation={"horizontal"}
+                    className="justify-between border-b"
+                  >
+                    <span className="font-sm text-muted-foreground">NPM</span>
+                    <span className="font-medium">
+                      {data?.data?.npm || "-"}
+                    </span>
+                  </Field>
+                  <Field
+                    orientation={"horizontal"}
+                    className="justify-between border-b"
+                  >
+                    <span className="font-sm text-muted-foreground">
+                      Tahun Lulus
+                    </span>
+                    <span className="font-medium">
+                      {data?.data?.tahun_lulus || "-"}
+                    </span>
+                  </Field>
+                </>
+              )}
             </FieldGroup>
             <FieldGroup>
               <Field orientation={"horizontal"}>
