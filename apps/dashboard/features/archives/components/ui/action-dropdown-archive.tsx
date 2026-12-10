@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Row } from "@tanstack/react-table";
-import { Eye, MoreHorizontal, Pencil, RotateCcw } from "lucide-react";
+import { Download, Eye, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { resolveDocumentStatus } from "@/features/documents/types/document-status";
@@ -26,6 +26,8 @@ export const ActionDropdownArchive = ({
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isRevokeOpen, setIsRevokeOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDownloadOpen, setIsDownloadOpen] = useState(false);
 
   const { user } = useAuth();
   const canRevoke =
@@ -55,11 +57,14 @@ export const ActionDropdownArchive = ({
               <RotateCcw /> Batalkan Verifikasi
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem>
-            <DownloadArchiveModal id={row.original.id} />
+          <DropdownMenuItem onClick={() => setIsDownloadOpen(true)}>
+            <Download /> Unduh
           </DropdownMenuItem>
-          <DropdownMenuItem>
-            <DeleteArchiveModal id={row.original.id} />
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => setIsDeleteOpen(true)}
+          >
+            <Trash2 /> Hapus Arsip
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -83,6 +88,20 @@ export const ActionDropdownArchive = ({
         fileName={row.original.file_name}
         open={isRevokeOpen}
         onOpenChange={setIsRevokeOpen}
+      />
+
+      <DeleteArchiveModal
+        id={row.original.id}
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        showTrigger={false}
+      />
+
+      <DownloadArchiveModal
+        id={row.original.id}
+        open={isDownloadOpen}
+        onOpenChange={setIsDownloadOpen}
+        showTrigger={false}
       />
     </>
   );

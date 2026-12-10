@@ -8,7 +8,7 @@ import {
 } from "@repo/ui/context-menu";
 import { TableCell, TableRow } from "@repo/ui/table";
 import { flexRender, Row } from "@tanstack/react-table";
-import { Eye, Pencil, RotateCcw } from "lucide-react";
+import { Download, Eye, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { resolveDocumentStatus } from "@/features/documents/types/document-status";
@@ -22,6 +22,8 @@ export const ContextMenuArchive = ({ row }: { row: Row<ArchiveDocument> }) => {
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isRevokeOpen, setIsRevokeOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDownloadOpen, setIsDownloadOpen] = useState(false);
 
   const { user } = useAuth();
   const canRevoke =
@@ -60,11 +62,14 @@ export const ContextMenuArchive = ({ row }: { row: Row<ArchiveDocument> }) => {
               <RotateCcw /> Batalkan Verifikasi
             </ContextMenuItem>
           )}
-          <ContextMenuItem>
-            <DownloadArchiveModal id={row.original.id} />
+          <ContextMenuItem onClick={() => setIsDownloadOpen(true)}>
+            <Download /> Unduh
           </ContextMenuItem>
-          <ContextMenuItem>
-            <DeleteArchiveModal id={row.original.id} />
+          <ContextMenuItem
+            variant="destructive"
+            onClick={() => setIsDeleteOpen(true)}
+          >
+            <Trash2 /> Hapus Arsip
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
@@ -88,6 +93,20 @@ export const ContextMenuArchive = ({ row }: { row: Row<ArchiveDocument> }) => {
         fileName={row.original.file_name}
         open={isRevokeOpen}
         onOpenChange={setIsRevokeOpen}
+      />
+
+      <DeleteArchiveModal
+        id={row.original.id}
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        showTrigger={false}
+      />
+
+      <DownloadArchiveModal
+        id={row.original.id}
+        open={isDownloadOpen}
+        onOpenChange={setIsDownloadOpen}
+        showTrigger={false}
       />
     </>
   );
