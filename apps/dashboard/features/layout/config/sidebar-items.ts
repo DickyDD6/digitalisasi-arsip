@@ -80,7 +80,7 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: "Riwayat Upload",
     link: "/upload-history",
     icon: History,
-    allowedRoles: ["uploader", "manager"],
+    allowedRoles: ["uploader"],
   },
 
   {

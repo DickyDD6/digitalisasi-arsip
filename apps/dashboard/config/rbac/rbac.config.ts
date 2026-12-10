@@ -18,7 +18,7 @@ export const ROLE_PERMISSIONS: Record<string, UserRole[]> = {
   "/rejected-documents": ["qc", "manager"],
   "/document-list": ["uploader", "manager", "qc", "sbap"],
   "/upload-document": ["uploader", "manager"],
-  "/upload-history": ["uploader", "manager"],
+  "/upload-history": ["uploader"],
   "/notifications": ["manager", "qc", "uploader", "sbap"],
   "/log-activity": ["manager"],
   "/manage-user": ["manager"],
