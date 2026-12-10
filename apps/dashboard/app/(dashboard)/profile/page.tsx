@@ -31,14 +31,14 @@ export default function ProfilePage() {
 
   const userName = user?.name ?? "User";
   const userEmail = user?.email ?? "";
-  const userNip = user?.nip ?? "-";
+  const userNip = user?.nip || "Belum diisi";
   const roleLabel = user?.role ? (ROLE_LABELS[user.role] ?? user.role) : "User";
-  const registeredAt = user?.createdAt
+  const registeredAt = user?.created_at
     ? new Intl.DateTimeFormat("id-ID", {
         dateStyle: "long",
         timeZone: "Asia/Jakarta",
-      }).format(new Date(user.createdAt))
-    : "-";
+      }).format(new Date(user.created_at))
+    : "Belum diketahui";
 
   return (
     <>

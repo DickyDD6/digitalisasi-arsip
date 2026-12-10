@@ -28,9 +28,7 @@ import {
   FileSearchCorner,
   FileText,
   HelpCircle,
-  Mail,
   MessageCircle,
-  Phone,
   Search,
   Shield,
 } from "lucide-react";
@@ -418,51 +416,6 @@ export default function HelpPage() {
           </Card>
         </Tabs>
       </div>
-
-      <Card className="bg-primary">
-        <CardContent>
-          <p className="text-primary-foreground font-medium text-lg">
-            Butuh Bantuan Lebih Lanjut?
-          </p>
-          <p className="text-primary-foreground font-light text-sm">
-            Tim support kami siap membantu Anda. Hubungi Kami melalui:
-          </p>
-          <div className="flex gap-4 items-center mt-4">
-            <Button
-              variant="secondary"
-              className="flex h-full items-center gap-2"
-            >
-              <div className="bg-neutral-50/50 rounded-md p-2">
-                <Mail className="size-4" />
-              </div>
-              <div className="grid text-start">
-                <p>Email</p>
-                <p className="text-primary-foreground font-light">
-                  support@company.com
-                </p>
-              </div>
-            </Button>
-            <Button
-              variant="secondary"
-              className="flex h-full items-center gap-2"
-            >
-              <div className="bg-neutral-50/50 rounded-md p-2">
-                <Phone className="size-4" />
-              </div>
-              <div className="grid text-start">
-                <p>Telepon</p>
-                <p className="text-primary-foreground font-light">
-                  +62 812-3456-7890
-                </p>
-              </div>
-            </Button>
-          </div>
-
-          <p className="text-primary-foreground font-light mt-4">
-            Jam Operasional: Senin - Jumat, 08:00 - 17:00 WIB
-          </p>
-        </CardContent>
-      </Card>
     </>
   );
 }
