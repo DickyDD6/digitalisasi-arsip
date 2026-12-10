@@ -79,7 +79,6 @@ export const ContextMenuArchive = ({ row }: { row: Row<ArchiveDocument> }) => {
       {isEditOpen && (
         <EditMetadataModal
           document={row.original}
-          open={isEditOpen}
           onOpenChange={setIsEditOpen}
         />
       )}

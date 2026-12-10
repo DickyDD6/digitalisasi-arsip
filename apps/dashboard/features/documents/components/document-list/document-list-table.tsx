@@ -22,7 +22,7 @@ interface DocumentListTableProps {
   isLoading: boolean;
   onView: (id: number) => void;
   onDownload: (doc: ArchiveDocument) => void;
-  onEdit?: (doc: ArchiveDocument) => void;
+  onEdit: (doc: ArchiveDocument) => void;
 }
 
 export function DocumentListTable({
@@ -132,7 +132,7 @@ export function DocumentListTable({
                     >
                       <Eye className="w-4 h-4" />
                     </Button>
-                    {onEdit && status === "rejected" && (
+                    {status === "rejected" && (
                       <Button
                         variant="ghost"
                         size="icon"

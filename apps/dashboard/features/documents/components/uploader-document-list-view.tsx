@@ -78,7 +78,6 @@ export function UploaderDocumentListView() {
       {editDoc && (
         <EditMetadataModal
           document={editDoc}
-          open={!!editDoc}
           onOpenChange={(open) => {
             if (!open) setEditDoc(null);
           }}

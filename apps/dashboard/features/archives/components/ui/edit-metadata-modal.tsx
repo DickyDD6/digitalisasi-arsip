@@ -34,13 +34,16 @@ import { archiveService } from "../../services/archive.service";
 
 interface EditMetadataModalProps {
   document: ArchiveDocument;
-  open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+// Tampilkan nilai lama walau tidak ada di daftar pilihan, agar data lama
+// tidak terlihat kosong saat modal dibuka.
+const withCurrent = (options: string[], current: string) =>
+  current && !options.includes(current) ? [current, ...options] : options;
+
 export const EditMetadataModal = ({
   document,
-  open,
   onOpenChange,
 }: EditMetadataModalProps) => {
   const queryClient = useQueryClient();
@@ -54,11 +57,10 @@ export const EditMetadataModal = ({
   const [tahunLulus, setTahunLulus] = useState(document.tahun_lulus ?? "");
 
   const prodisQuery = useQuery(masterDataQueries.prodis());
-  const prodiOptions = (prodisQuery.data ?? []).map((item) => item.name);
-  const allProdiOptions =
-    prodi && !prodiOptions.includes(prodi)
-      ? [prodi, ...prodiOptions]
-      : prodiOptions;
+  const prodiOptions = withCurrent(
+    (prodisQuery.data ?? []).map((item) => item.name),
+    prodi,
+  );
 
   const { mutateAsync, isPending } = useMutation({
     mutationFn: (payload: ArchiveMetadataPayload) =>
@@ -101,13 +103,6 @@ export const EditMetadataModal = ({
     : Boolean(prodi && npm && tahunLulus);
 
   const handleSubmit = async () => {
-    if (!canSubmit) {
-      toast.error("Data belum lengkap", {
-        description: "Isi semua kolom metadata terlebih dahulu.",
-      });
-      return;
-    }
-
     const payload: ArchiveMetadataPayload = isNilai
       ? { prodi, tahun_ajaran: tahunAjaran, mata_kuliah: mataKuliah, kelas }
       : { prodi, npm, tahun_lulus: tahunLulus };
@@ -117,7 +112,7 @@ export const EditMetadataModal = ({
 
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(next) => {
         if (!isPending) onOpenChange(next);
       }}
@@ -145,7 +140,7 @@ export const EditMetadataModal = ({
                 <SelectValue placeholder="Pilih Program Studi" />
               </SelectTrigger>
               <SelectContent>
-                {allProdiOptions.map((item) => (
+                {prodiOptions.map((item) => (
                   <SelectItem key={item} value={item} className="text-xs">
                     {item}
                   </SelectItem>
@@ -166,15 +161,17 @@ export const EditMetadataModal = ({
                     <SelectValue placeholder="Pilih Tahun Ajaran" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(tahunAjaran &&
-                    !TAHUN_AJARAN_OPTIONS.includes(tahunAjaran)
-                      ? [tahunAjaran, ...TAHUN_AJARAN_OPTIONS]
-                      : TAHUN_AJARAN_OPTIONS
-                    ).map((item) => (
-                      <SelectItem key={item} value={item} className="text-xs">
-                        {item}
-                      </SelectItem>
-                    ))}
+                    {withCurrent(TAHUN_AJARAN_OPTIONS, tahunAjaran).map(
+                      (item) => (
+                        <SelectItem
+                          key={item}
+                          value={item}
+                          className="text-xs"
+                        >
+                          {item}
+                        </SelectItem>
+                      ),
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -199,10 +196,7 @@ export const EditMetadataModal = ({
                     <SelectValue placeholder="Pilih Kelas" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(kelas && !KELAS_OPTIONS.includes(kelas)
-                      ? [kelas, ...KELAS_OPTIONS]
-                      : KELAS_OPTIONS
-                    ).map((item) => (
+                    {withCurrent(KELAS_OPTIONS, kelas).map((item) => (
                       <SelectItem key={item} value={item} className="text-xs">
                         Kelas {item}
                       </SelectItem>

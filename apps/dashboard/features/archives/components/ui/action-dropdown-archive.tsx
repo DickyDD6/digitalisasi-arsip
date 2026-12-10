@@ -74,7 +74,6 @@ export const ActionDropdownArchive = ({
       {isEditOpen && (
         <EditMetadataModal
           document={row.original}
-          open={isEditOpen}
           onOpenChange={setIsEditOpen}
         />
       )}
