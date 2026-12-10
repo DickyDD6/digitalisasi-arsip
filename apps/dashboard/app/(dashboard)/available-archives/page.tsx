@@ -25,6 +25,7 @@ import { Checkbox } from "@repo/ui/checkbox";
 import { ViewArchiveModal } from "@/features/archives/components/ui/view-archive-modal";
 import { masterDataQueries } from "@/features/master-data/queries/master-data.queries";
 import { MasterDataSelect } from "@/features/master-data/components/master-data-select";
+import { documentDownloadService } from "@/features/documents/services/document-download.service";
 import { Search, Download, FileCheck, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import type { DocumentItem } from "@/features/dashboard/types/dashboard.types";
@@ -34,6 +35,7 @@ export default function AvailableArchivesPage() {
   const [selectedProdi, setSelectedProdi] = useState<string>("all");
   const [selectedDocType, setSelectedDocType] = useState<string>("all");
   const [selectedDocIds, setSelectedDocIds] = useState<number[]>([]);
+  const [isBulkDownloading, setIsBulkDownloading] = useState(false);
 
   const prodiQuery = useQuery(masterDataQueries.prodis());
   const docTypeQuery = useQuery(masterDataQueries.documentTypes());
@@ -95,14 +97,23 @@ export default function AvailableArchivesPage() {
 
   const handleDownloadSingle = (doc: DocumentItem) => {
     toast.success(`Mengunduh arsip "${doc.title || doc.file_name}"`);
-    window.open(`/api/documents/${doc.id}/download`, "_blank");
+    window.open(documentDownloadService.downloadUrl(doc.id), "_blank");
   };
 
-  const handleBulkDownload = () => {
-    if (selectedDocIds.length === 0) return;
-    toast.success(
-      `Mengunduh ${selectedDocIds.length} arsip terverifikasi (ZIP Batch)...`,
-    );
+  const handleBulkDownload = async () => {
+    if (selectedDocIds.length === 0 || isBulkDownloading) return;
+
+    setIsBulkDownloading(true);
+    toast.info(`Menyiapkan ZIP untuk ${selectedDocIds.length} arsip...`);
+
+    try {
+      await documentDownloadService.downloadMultiple(selectedDocIds);
+      toast.success(`${selectedDocIds.length} arsip diunduh sebagai ZIP.`);
+    } catch {
+      toast.error("Gagal mengunduh ZIP. Coba lagi.");
+    } finally {
+      setIsBulkDownloading(false);
+    }
   };
 
   return (
@@ -178,10 +189,13 @@ export default function AvailableArchivesPage() {
               {selectedDocIds.length > 0 && (
                 <Button
                   onClick={handleBulkDownload}
+                  disabled={isBulkDownloading}
                   className="h-9 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Unduh Batch ({selectedDocIds.length} ZIP)
+                  {isBulkDownloading
+                    ? "Menyiapkan ZIP..."
+                    : `Unduh Batch (${selectedDocIds.length} ZIP)`}
                 </Button>
               )}
             </div>

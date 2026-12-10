@@ -67,6 +67,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/documents/{document}/verify', [DocumentVerificationController::class, 'verify']);
 
     // Document Download (UC-10) - Manager & SBAP only
+    Route::get('/documents/download-history', [DocumentDownloadController::class, 'history']);
     Route::get('/documents/{document}/download', [DocumentDownloadController::class, 'download']);
     Route::post('/documents/download-multiple', [DocumentDownloadController::class, 'downloadMultiple']);
     Route::post('/documents/delete-multiple', [DocumentController::class, 'destroyMultiple']);
