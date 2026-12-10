@@ -42,6 +42,7 @@ X-XSRF-TOKEN: <nilai-dari-cookie-XSRF-TOKEN>
 2. **Login:** `POST /api/auth/login` dengan `{ "email": "...", "password": "..." }`.
 3. **Cek Sesi:** `GET /api/auth/me` untuk mendapatkan informasi profil user yang sedang aktif.
 4. **Logout:** `POST /api/auth/logout` untuk menghapus sesi dan cookie.
+5. **Ubah Password:** `POST /api/auth/change-password` dengan password lama dan password baru (butuh sesi aktif).
 
 ### B. Matriks Hak Akses (Role-Based Access Control)
 | Role | Deskripsi & Hak Akses |
@@ -207,6 +208,52 @@ X-XSRF-TOKEN: <nilai-dari-cookie-XSRF-TOKEN>
   "message": "Logout berhasil."
 }
 ```
+
+#### `POST /api/auth/change-password`
+* **Deskripsi:** Mengubah password pengguna yang sedang login. Password lama wajib benar. Sesi yang sedang aktif tetap berlaku setelah password diubah.
+* **Akses:** Authenticated (semua role)
+* **Request Body:**
+```json
+{
+  "current_password": "password",
+  "password": "PasswordBaru123",
+  "password_confirmation": "PasswordBaru123"
+}
+```
+* **Aturan Validasi:**
+  * `current_password`: required, string, harus cocok dengan password saat ini (dicek di controller, bukan di FormRequest).
+  * `password`: required, string, minimal 8 karakter, harus sama dengan `password_confirmation`, dan harus berbeda dari `current_password`.
+* **Response 200 OK:**
+```json
+{
+  "message": "Password berhasil diubah."
+}
+```
+* **Response 422** (password lama salah):
+```json
+{
+  "message": "Password lama tidak sesuai.",
+  "errors": {
+    "current_password": [
+      "Password lama tidak sesuai."
+    ]
+  }
+}
+```
+* **Response 422** (validasi field gagal):
+```json
+{
+  "message": "Password baru minimal 8 karakter. (pesan mengikuti jenis kesalahan)",
+  "errors": {
+    "password": [
+      "Password baru minimal 8 karakter."
+    ]
+  }
+}
+```
+  * Pesan lain: `Password lama wajib diisi.`, `Password baru wajib diisi.`, `Konfirmasi password baru tidak cocok.`, `Password baru harus berbeda dari password lama.`
+* **Response 401 Unauthenticated:** Sesi tidak aktif.
+* **Catatan:** Perubahan dicatat di audit log dengan action `change_password` (`user_id`, `email`, `ip_address`).
 
 ---
 
