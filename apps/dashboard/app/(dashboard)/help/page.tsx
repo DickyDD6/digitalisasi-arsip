@@ -100,7 +100,7 @@ const buildFaqItems = (maxUploadSize: string, allowedTypes: string) => [
     id: "item-10",
     question: "Siapa saja yang dapat mengakses dokumen?",
     answer:
-      "Akses diatur berdasarkan peran. Manager mengelola arsip, laporan, pengguna, dan backup. Tim Quality Control memverifikasi dokumen. Tim Uploader mengunggah dokumen. Staff Biro Akademik mencari dan mengunduh arsip. Setiap pengguna hanya melihat menu sesuai perannya.",
+      "Akses diatur berdasarkan peran. Manager mengelola arsip, laporan, pengguna, dan backup. Manager juga dapat mengunggah dan memverifikasi dokumen. Tim Quality Control memverifikasi dokumen. Tim Uploader mengunggah dokumen. Staff Biro Akademik mencari dan mengunduh arsip. Setiap pengguna hanya melihat menu sesuai perannya.",
     category: "Arsip",
   },
   {

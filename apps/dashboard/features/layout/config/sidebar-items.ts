@@ -68,44 +68,44 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: "Upload Dokumen",
     link: "/upload-document",
     icon: Upload,
-    allowedRoles: ["uploader"],
+    allowedRoles: ["uploader", "manager"],
   },
   {
     label: "Daftar Dokumen",
     link: "/document-list",
     icon: FileText,
-    allowedRoles: ["uploader"],
+    allowedRoles: ["uploader", "manager"],
   },
   {
     label: "Riwayat Upload",
     link: "/upload-history",
     icon: History,
-    allowedRoles: ["uploader"],
+    allowedRoles: ["uploader", "manager"],
   },
 
   {
     label: "Verifikasi Dokumen",
     link: "/verification?status=menunggu_verifikasi",
     icon: Clock,
-    allowedRoles: ["qc"],
+    allowedRoles: ["qc", "manager"],
   },
   {
     label: "Dokumen Terverifikasi",
     link: "/verified-documents",
     icon: FileCheck,
-    allowedRoles: ["qc"],
+    allowedRoles: ["qc", "manager"],
   },
   {
     label: "Dokumen Ditolak",
     link: "/rejected-documents",
     icon: FileX,
-    allowedRoles: ["qc"],
+    allowedRoles: ["qc", "manager"],
   },
   {
     label: "Riwayat Verifikasi",
     link: "/verification-history",
     icon: History,
-    allowedRoles: ["qc"],
+    allowedRoles: ["qc", "manager"],
   },
 
   // SBAP (Subbagian Akademik) Menu Items (English Route Names)
