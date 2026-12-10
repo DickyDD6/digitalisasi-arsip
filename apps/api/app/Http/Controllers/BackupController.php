@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Exceptions\BackupInProgressException;
 use App\Http\Resources\BackupResource;
 use App\Http\Resources\BackupVerificationResource;
+use App\Models\AuditLog;
 use App\Models\Backup;
 use App\Models\BackupVerification;
 use App\Services\BackupService;
@@ -63,6 +65,17 @@ class BackupController extends Controller
             ], 500);
         }
 
+        AuditLog::log(
+            action: AuditAction::CREATE_BACKUP->value,
+            description: "Backup '{$backup->filename}' berhasil dibuat.",
+            metadata: [
+                'backup_id' => $backup->id,
+                'filename' => $backup->filename,
+                'size_bytes' => $backup->size_bytes,
+            ],
+            userId: $request->user()->id
+        );
+
         return response()->json([
             'message' => 'Backup berhasil dibuat.',
             'data' => new BackupResource($backup->load('triggeredBy')),
@@ -101,9 +114,22 @@ class BackupController extends Controller
             $outcome['verification']->load('backup', 'triggeredBy')
         );
 
+                AuditLog::log(
+            action: AuditAction::VERIFY_BACKUP->value,
+            description: $outcome['passed']
+                ? "Backup '{$backup->filename}' berhasil diverifikasi."
+                : "Verifikasi backup '{$backup->filename}' gagal: {$outcome['error']}",
+            metadata: [
+                'backup_id' => $backup->id,
+                'filename' => $backup->filename,
+                'passed' => $outcome['passed'],
+            ],
+            userId: $request->user()->id
+        );
+
         if (! $outcome['passed']) {
             return response()->json([
-                'message' => 'Verifikasi backup gagal: '.$outcome['error'],
+                'message' => 'Verifikasi backup gagal: ' . $outcome['error'],
                 'data' => $resource,
             ], 200);
         }
@@ -145,11 +171,21 @@ class BackupController extends Controller
 
         $disk = Storage::disk($backup->disk);
 
-        if (! $disk->exists($backup->path)) {
+                if (! $disk->exists($backup->path)) {
             abort(404, 'File backup tidak ditemukan di penyimpanan.');
         }
 
-        return $disk->download($backup->path, $backup->filename.'.sql.gz');
+        AuditLog::log(
+            action: AuditAction::DOWNLOAD_BACKUP->value,
+            description: "File backup '{$backup->filename}' diunduh.",
+            metadata: [
+                'backup_id' => $backup->id,
+                'filename' => $backup->filename,
+            ],
+            userId: request()->user()?->id
+        );
+
+        return $disk->download($backup->path, $backup->filename . '.sql.gz');
     }
 
     /**
