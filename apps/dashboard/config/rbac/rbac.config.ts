@@ -16,7 +16,7 @@ export const ROLE_PERMISSIONS: Record<string, UserRole[]> = {
   "/verification-history": ["qc", "manager"],
   "/verified-documents": ["qc", "manager"],
   "/rejected-documents": ["qc", "manager"],
-  "/document-list": ["uploader", "manager", "qc", "sbap"],
+  "/document-list": ["uploader"],
   "/upload-document": ["uploader", "manager"],
   "/upload-history": ["uploader"],
   "/notifications": ["manager", "qc", "uploader", "sbap"],
@@ -26,9 +26,9 @@ export const ROLE_PERMISSIONS: Record<string, UserRole[]> = {
   "/profile": ["manager", "qc", "uploader", "sbap"],
   "/system-settings": ["manager", "qc", "uploader", "sbap"],
   "/help": ["manager", "qc", "uploader", "sbap"],
-  "/search-archive": ["sbap", "manager"],
-  "/available-archives": ["sbap", "manager"],
-  "/download-history": ["sbap", "manager"],
+  "/search-archive": ["sbap"],
+  "/available-archives": ["sbap"],
+  "/download-history": ["sbap"],
 };
 
 export function hasPermission(
