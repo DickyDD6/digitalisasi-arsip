@@ -74,7 +74,7 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     label: "Daftar Dokumen",
     link: "/document-list",
     icon: FileText,
-    allowedRoles: ["uploader", "manager"],
+    allowedRoles: ["uploader"],
   },
   {
     label: "Riwayat Upload",
