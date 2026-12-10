@@ -33,9 +33,25 @@ export function useArchiveTable() {
     }),
   );
 
+  // Setiap perubahan urutan atau filter mulai lagi dari halaman 1.
+  const resetPage = () =>
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+
   const handleSortingChange: OnChangeFn<SortingState> = (updater) => {
     setSorting(updater);
-    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    resetPage();
+  };
+
+  const handleColumnFiltersChange: OnChangeFn<ColumnFiltersState> = (
+    updater,
+  ) => {
+    setColumnFilters(updater);
+    resetPage();
+  };
+
+  const handleGlobalFilterChange: OnChangeFn<string> = (updater) => {
+    setGlobalFilter(updater);
+    resetPage();
   };
 
   const filterOptionsQuery = useQuery(
@@ -46,9 +62,9 @@ export function useArchiveTable() {
     pagination,
     setPagination,
     columnFilters,
-    setColumnFilters,
+    setColumnFilters: handleColumnFiltersChange,
     globalFilter,
-    setGlobalFilter,
+    setGlobalFilter: handleGlobalFilterChange,
     sorting,
     setSorting: handleSortingChange,
     data: listQuery.data,
