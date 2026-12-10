@@ -27,10 +27,7 @@ export const ContextMenuArchive = ({ row }: { row: Row<ArchiveDocument> }) => {
   const canRevoke =
     user?.role?.toLowerCase() === "manager" &&
     resolveDocumentStatus(row.original.status) === "verified";
-  const canEditMetadata =
-    user?.role?.toLowerCase() === "manager" ||
-    (user?.role?.toLowerCase() === "uploader" &&
-      resolveDocumentStatus(row.original.status) === "rejected");
+  const canEditMetadata = user?.role?.toLowerCase() === "manager";
 
   return (
     <>

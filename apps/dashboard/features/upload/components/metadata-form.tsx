@@ -16,6 +16,10 @@ import {
 } from "@repo/ui/select";
 import { masterDataQueries } from "@/features/master-data/queries/master-data.queries";
 import { MasterDataSelect } from "@/features/master-data/components/master-data-select";
+import {
+  KELAS_OPTIONS,
+  TAHUN_AJARAN_OPTIONS,
+} from "@/features/documents/constants/document-metadata";
 import type { DocumentTypeOption } from "./document-type-selector";
 
 export interface MetadataFormState {
@@ -35,17 +39,6 @@ interface MetadataFormProps {
   onSubmit: (e: React.FormEvent) => void;
   isSubmitting?: boolean;
 }
-
-const TAHUN_AJARAN_OPTIONS = [
-  "2025/2026",
-  "2024/2025",
-  "2023/2024",
-  "2022/2023",
-  "2021/2022",
-  "2020/2021",
-];
-
-const KELAS_OPTIONS = ["A", "B", "C", "D", "NR"];
 
 export function MetadataForm({
   documentType,

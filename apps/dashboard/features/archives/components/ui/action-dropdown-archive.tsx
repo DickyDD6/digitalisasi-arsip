@@ -31,12 +31,9 @@ export const ActionDropdownArchive = ({
   const canRevoke =
     user?.role?.toLowerCase() === "manager" &&
     resolveDocumentStatus(row.original.status) === "verified";
-  // Manager boleh mengubah semua dokumen. Uploader hanya dokumen ditolak
-  // miliknya sendiri, dan API yang menegakkan kepemilikan itu.
-  const canEditMetadata =
-    user?.role?.toLowerCase() === "manager" ||
-    (user?.role?.toLowerCase() === "uploader" &&
-      resolveDocumentStatus(row.original.status) === "rejected");
+  // Halaman ini untuk manager, dan API mengizinkan manager mengubah
+  // metadata dokumen dengan status apa pun.
+  const canEditMetadata = user?.role?.toLowerCase() === "manager";
 
   return (
     <>

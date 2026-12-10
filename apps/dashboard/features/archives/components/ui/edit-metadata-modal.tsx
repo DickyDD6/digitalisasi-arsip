@@ -24,6 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/select";
+import {
+  KELAS_OPTIONS,
+  TAHUN_AJARAN_OPTIONS,
+} from "@/features/documents/constants/document-metadata";
 import { masterDataQueries } from "@/features/master-data/queries/master-data.queries";
 import type { ArchiveMetadataPayload } from "../../types/archive.types";
 import { archiveService } from "../../services/archive.service";
@@ -33,17 +37,6 @@ interface EditMetadataModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-const TAHUN_AJARAN_OPTIONS = [
-  "2025/2026",
-  "2024/2025",
-  "2023/2024",
-  "2022/2023",
-  "2021/2022",
-  "2020/2021",
-];
-
-const KELAS_OPTIONS = ["A", "B", "C", "D", "NR"];
 
 export const EditMetadataModal = ({
   document,
@@ -72,7 +65,6 @@ export const EditMetadataModal = ({
       archiveService.updateDocument(document.id, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["archive"] });
-      await queryClient.invalidateQueries({ queryKey: ["archive-data"] });
       await queryClient.invalidateQueries({ queryKey: ["uploader-documents"] });
       await queryClient.invalidateQueries({ queryKey: ["upload-history"] });
       await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
