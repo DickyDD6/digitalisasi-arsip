@@ -24,7 +24,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import {
   Book,
-  ExternalLink,
+  ChevronRight,
   FileSearchCorner,
   FileText,
   HelpCircle,
@@ -32,6 +32,62 @@ import {
   Search,
   Shield,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/dialog";
+
+const QUICK_GUIDES = [
+  {
+    id: "panduan-lengkap",
+    title: "Panduan Lengkap Sistem",
+    description: "Pelajari semua fitur dan cara menggunakan sistem pengarsipan digital.",
+    icon: Book,
+    iconClass: "bg-blue-100 rounded-md text-blue-600",
+    steps: [
+      "Masuk dengan email dan password akun Anda. Setiap peran melihat menu yang berbeda.",
+      "Uploader mengunggah dokumen di menu Upload Dokumen. Manager juga dapat mengunggah dan memverifikasi dokumen.",
+      "Tim Quality Control memverifikasi atau menolak dokumen di menu Verifikasi Dokumen.",
+      "Staff Biro Akademik mencari dan mengunduh arsip di menu Cari Arsip dan Arsip Tersedia.",
+      "Manager mengelola arsip, tempat sampah, pengguna, laporan, aktivitas log, dan pengaturan sistem.",
+      "Semua aktivitas tercatat di menu Aktivitas Log.",
+    ],
+  },
+  {
+    id: "cara-mengarsipkan",
+    title: "Cara Mengarsipkan Dokumen",
+    description: "Langkah-langkah untuk mengarsipkan dokumen dengan benar.",
+    icon: FileText,
+    iconClass: "bg-green-100 rounded-md text-green-600",
+    steps: [
+      "Buka menu Upload Dokumen.",
+      "Pilih jenis dokumen, program studi, dan isi metadata yang diminta.",
+      "Pilih berkas PDF lalu kirim. Dokumen masuk dengan status Menunggu Verifikasi.",
+      "Tunggu Tim Quality Control memverifikasi dokumen Anda.",
+      "Jika dokumen ditolak, buka Daftar Dokumen, pilih Ubah Metadata, perbaiki data, lalu kirim ulang.",
+      "Pantau status unggahan di menu Riwayat Upload.",
+    ],
+  },
+  {
+    id: "kelola-akses-pengguna",
+    title: "Cara Mengelola Akses Pengguna",
+    description: "Panduan tentang cara mengelola dan mengatur akses pengguna dalam sistem.",
+    icon: Shield,
+    iconClass: "bg-yellow-100 rounded-md text-yellow-600",
+    steps: [
+      "Buka menu Pengelolaan Pengguna. Menu ini hanya tersedia untuk Manager.",
+      "Tekan Tambah Pengguna untuk membuat akun baru. Isi nama, email, password, NIP, dan peran.",
+      "Gunakan menu baris untuk mengubah data atau menghapus akun. Akun Manager tidak dapat dihapus.",
+      "Minta pengguna mengganti password lewat menu akun di kanan atas, lalu Ubah Password.",
+      "Setiap pengguna hanya dapat membuka menu dan dokumen sesuai perannya.",
+    ],
+  },
+] as const;
 
 const buildFaqItems = (maxUploadSize: string, allowedTypes: string) => [
   {
@@ -233,6 +289,9 @@ export default function HelpPage() {
   const faqItems = buildFaqItems(maxUploadSize, allowedTypes);
 
   const [query, setQuery] = useState("");
+  const [activeGuideId, setActiveGuideId] = useState<string | null>(null);
+  const activeGuide =
+    QUICK_GUIDES.find((guide) => guide.id === activeGuideId) ?? null;
   const keyword = query.trim().toLowerCase();
   const filteredItems = keyword
     ? faqItems.filter(
@@ -307,66 +366,29 @@ export default function HelpPage() {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  <li>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start text-start h-full"
-                    >
-                      <div className="p-2 bg-blue-100 rounded-md">
-                        <Book className="size-4 text-blue-600" />
-                      </div>
-                      <div className="grid text-wrap">
-                        <p className="font-medium text-sm">
-                          Panduan Lengkap Sistem
-                        </p>
-                        <p className="text-xs text-muted-foreground line-clamp-1">
-                          Pelajari semua fitur dan cara menggunakan sistem
-                          pengarsipan digital.
-                        </p>
-                      </div>
-                      <ExternalLink className="size-4 text-muted-foreground ml-auto" />
-                    </Button>
-                  </li>
-                  <li>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start text-start h-full"
-                    >
-                      <div className="p-2 bg-green-100 rounded-md">
-                        <FileText className="size-4 text-green-600" />
-                      </div>
-                      <div className="grid text-wrap">
-                        <p className="font-medium text-sm">
-                          Cara Mengarsipkan Dokumen
-                        </p>
-                        <p className="text-xs text-muted-foreground line-clamp-1">
-                          Langkah-langkah untuk mengarsipkan dokumen dengan
-                          benar.
-                        </p>
-                      </div>
-                      <ExternalLink className="size-4 text-muted-foreground ml-auto" />
-                    </Button>
-                  </li>
-                  <li>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start text-start h-full"
-                    >
-                      <div className="p-2 bg-yellow-100 rounded-md">
-                        <Shield className="size-4 text-yellow-600" />
-                      </div>
-                      <div className="grid text-wrap">
-                        <p className="font-medium text-sm">
-                          Cara Mengelola Akses Pengguna
-                        </p>
-                        <p className="text-xs text-muted-foreground line-clamp-1">
-                          Panduan tentang cara mengelola dan mengatur akses
-                          pengguna dalam sistem.
-                        </p>
-                      </div>
-                      <ExternalLink className="size-4 text-muted-foreground ml-auto" />
-                    </Button>
-                  </li>
+                  {QUICK_GUIDES.map((guide) => {
+                    const Icon = guide.icon;
+                    return (
+                      <li key={guide.id}>
+                        <Button
+                          variant="ghost"
+                          className="w-full justify-start text-start h-full"
+                          onClick={() => setActiveGuideId(guide.id)}
+                        >
+                          <div className={`p-2 ${guide.iconClass}`}>
+                            <Icon className="size-4" />
+                          </div>
+                          <div className="grid text-wrap">
+                            <p className="font-medium text-sm">{guide.title}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-1">
+                              {guide.description}
+                            </p>
+                          </div>
+                          <ChevronRight className="size-4 text-muted-foreground ml-auto" />
+                        </Button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </CardContent>
             </Card>
@@ -423,6 +445,28 @@ export default function HelpPage() {
           </Card>
         </Tabs>
       </div>
+
+      <Dialog
+        open={activeGuide !== null}
+        onOpenChange={(open) => {
+          if (!open) setActiveGuideId(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{activeGuide?.title ?? "Panduan"}</DialogTitle>
+            <DialogDescription>{activeGuide?.description}</DialogDescription>
+          </DialogHeader>
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-foreground">
+            {activeGuide?.steps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>
+              Tutup
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
