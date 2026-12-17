@@ -88,5 +88,4 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reports/generate', [ReportController::class, 'generate']);
     Route::get('/reports/dashboard', [ReportController::class, 'dashboardStats']);
     Route::get('/reports/qc-performance', [ReportController::class, 'qcPerformance']);
-
 });

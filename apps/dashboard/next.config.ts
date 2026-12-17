@@ -10,12 +10,18 @@ const apiOrigin = (() => {
   }
 })();
 
+const isDev = process.env.NODE_ENV !== "production";
+
 const connectSrc = [
   "'self'",
-  "http://localhost:8000",
-  "http://127.0.0.1:8000",
-  "ws://localhost:3000",
-  "ws://127.0.0.1:3000",
+  ...(isDev
+    ? [
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "ws://localhost:3000",
+        "ws://127.0.0.1:3000",
+      ]
+    : []),
   apiOrigin,
 ]
   .filter(Boolean)
@@ -33,7 +39,7 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} blob:`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
