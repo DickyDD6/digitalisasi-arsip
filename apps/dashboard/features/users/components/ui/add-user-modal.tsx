@@ -8,6 +8,7 @@ import {
 import { Button } from "@repo/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -18,10 +19,11 @@ import {
 import { useUserCreate } from "@/features/users/hooks/use-user-create";
 import { isAxiosError } from "axios";
 import { UserRoundPlus } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export const AddUserModal = () => {
+  const [open, setOpen] = useState(false);
   const { mutateAsync, isPaused } = useUserCreate();
 
   const form = useAppForm({
@@ -32,9 +34,7 @@ export const AddUserModal = () => {
           toast.success("Pengguna berhasil ditambahkan ke sistem.", {
             description: "Periksa kembali data pengguna dalam tabel.",
           });
-          document.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Escape" }),
-          );
+          setOpen(false);
         },
         onError: (err) => {
           if (isAxiosError(err)) {
@@ -83,12 +83,10 @@ export const AddUserModal = () => {
   }, [isPaused]);
 
   return (
-    <Dialog>
-      <DialogTrigger>
-        <Button>
-          <UserRoundPlus />
-          Tambah Pengguna
-        </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button />}>
+        <UserRoundPlus />
+        Tambah Pengguna
       </DialogTrigger>
 
       <DialogContent>
@@ -102,16 +100,9 @@ export const AddUserModal = () => {
         <AddUserForm form={form} />
 
         <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => {
-              document.dispatchEvent(
-                new KeyboardEvent("keydown", { key: "Escape" }),
-              );
-            }}
-          >
+          <DialogClose render={<Button variant="outline" />}>
             Batal
-          </Button>
+          </DialogClose>
 
           <form.AppForm>
             <form.SubmitButton label="Tambah Pengguna" />
