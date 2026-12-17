@@ -20,10 +20,30 @@ import { useUserUpdateDetail } from "@/features/users/hooks/use-user-detail";
 import { USER_SCHEMA } from "@/features/users/schemas/user.schema";
 import { isAxiosError } from "axios";
 import { Edit } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-export const EditUserModal = ({ id }: { id: number }) => {
+interface EditUserModalProps {
+  id: number;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
+}
+
+export const EditUserModal = ({
+  id,
+  open,
+  onOpenChange,
+  showTrigger = true,
+}: EditUserModalProps) => {
+  const [internalOpen, setInternalOpen] = useState(false);
+
+  const isOpen = open ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (open === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
+
   const { data } = useUserUpdateDetail(id);
   const { mutateAsync, isPaused } = useUserUpdate(id);
 
@@ -50,9 +70,7 @@ export const EditUserModal = ({ id }: { id: number }) => {
             toast.success("Data pengguna berhasil diperbarui", {
               description: "Perubahan pada data pengguna telah disimpan.",
             });
-            document.dispatchEvent(
-              new KeyboardEvent("keydown", { key: "Escape" }),
-            );
+            setOpen(false);
           },
           onError: (err) => {
             if (isAxiosError(err)) {
@@ -121,13 +139,15 @@ export const EditUserModal = ({ id }: { id: number }) => {
   }, [isPaused]);
 
   return (
-    <Dialog>
-      <DialogTrigger>
-        <Button variant="ghost" className="w-full justify-start">
-          <Edit />
-          Edit
-        </Button>
-      </DialogTrigger>
+    <Dialog open={isOpen} onOpenChange={setOpen}>
+      {showTrigger && (
+        <DialogTrigger>
+          <Button variant="ghost" className="w-full justify-start">
+            <Edit />
+            Edit
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit Data Pengguna</DialogTitle>
@@ -137,14 +157,7 @@ export const EditUserModal = ({ id }: { id: number }) => {
         <EditUserForm form={form} />
 
         <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => {
-              document.dispatchEvent(
-                new KeyboardEvent("keydown", { key: "Escape" }),
-              );
-            }}
-          >
+          <Button variant="outline" onClick={() => setOpen(false)}>
             Batal
           </Button>
 

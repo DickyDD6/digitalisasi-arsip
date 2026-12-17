@@ -28,10 +28,28 @@ import { Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-export const DeleteUserModal = ({ id }: { id: number | number[] }) => {
+interface DeleteUserModalProps {
+  id: number | number[];
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
+}
+
+export const DeleteUserModal = ({
+  id,
+  open,
+  onOpenChange,
+  showTrigger = true,
+}: DeleteUserModalProps) => {
   const { data: singleQuery } = useUserDeleteDetail(id as number);
   const { data: multipleQuery } = useUserDeleteMultipleDetail(id as number[]);
-  const [openDialog, setOpenDialog] = useState<boolean>(false);
+  const [internalOpen, setInternalOpen] = useState<boolean>(false);
+
+  const isOpen = open ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (open === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
 
   const { mutateAsync: singleDelete, isPending: pendingSingleDelete } =
     useUserDelete();
@@ -42,17 +60,13 @@ export const DeleteUserModal = ({ id }: { id: number | number[] }) => {
     if (Array.isArray(id)) {
       await multipleDelete(id, {
         onSuccess: () => {
-          document.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Escape" }),
-          );
+          setOpen(false);
           toast.success(`${id.length} pengguna berhasil dihapus`, {
             description: `${id.length} pengguna telah dihapus dari sistem.`,
           });
         },
         onError: (err) => {
-          document.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Escape" }),
-          );
+          setOpen(false);
 
           if (isAxiosError(err)) {
             switch (err.response?.status) {
@@ -96,17 +110,13 @@ export const DeleteUserModal = ({ id }: { id: number | number[] }) => {
     } else {
       await singleDelete(id, {
         onSuccess: () => {
-          document.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Escape" }),
-          );
+          setOpen(false);
           toast.success("Pengguna berhasil dihapus", {
             description: "Pengguna telah dihapus dari sistem.",
           });
         },
         onError: (err) => {
-          document.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Escape" }),
-          );
+          setOpen(false);
 
           if (isAxiosError(err)) {
             switch (err.response?.status) {
@@ -154,12 +164,13 @@ export const DeleteUserModal = ({ id }: { id: number | number[] }) => {
 
   return (
     <Dialog
-      open={openDialog}
-      onOpenChange={(open) => {
+      open={isOpen}
+      onOpenChange={(next) => {
         if (id === undefined) return;
-        setOpenDialog(open);
+        setOpen(next);
       }}
     >
+      {showTrigger && (
       <DialogTrigger>
         <Button
           variant={"destructive"}
@@ -177,6 +188,7 @@ export const DeleteUserModal = ({ id }: { id: number | number[] }) => {
           <Trash2 /> Hapus Pengguna
         </Button>
       </DialogTrigger>
+      )}
       <DialogContent className={"sm:max-h-lg sm:max-w-2xl"}>
         <DialogHeader>
           <DialogTitle>
@@ -320,11 +332,7 @@ export const DeleteUserModal = ({ id }: { id: number | number[] }) => {
           </Button>
           <Button
             variant="outline"
-            onClick={() =>
-              document.dispatchEvent(
-                new KeyboardEvent("keydown", { key: "Escape" }),
-              )
-            }
+            onClick={() => setOpen(false)}
             disabled={isLoading}
           >
             Batal
