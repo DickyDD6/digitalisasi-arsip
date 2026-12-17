@@ -11,17 +11,15 @@ const apiOrigin = (() => {
 })();
 
 const isDev = process.env.NODE_ENV !== "production";
+const localApiOrigins = ["http://localhost:8000", "http://127.0.0.1:8000"];
+const productionApiOrigins = ["https://arsip.dickydwidermawan.me"];
 
 const connectSrc = [
   "'self'",
-  ...(isDev
-    ? [
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-        "ws://localhost:3000",
-        "ws://127.0.0.1:3000",
-      ]
-    : []),
+  // Fall back to the default local API origin when NEXT_PUBLIC_API_URL is unset.
+  ...(isDev || !apiOrigin ? localApiOrigins : []),
+  ...(isDev ? ["ws://localhost:3000", "ws://127.0.0.1:3000"] : []),
+  ...productionApiOrigins,
   apiOrigin,
 ]
   .filter(Boolean)
