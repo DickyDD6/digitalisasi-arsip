@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\DocumentStatus;
+use App\Models\Document;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,7 +14,10 @@ class VerifyDocumentRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true; // Authorization handled by Policy
+        $document = $this->route('document');
+
+        return $document instanceof Document
+            && ($this->user()?->can('verify', $document) ?? false);
     }
 
     /**

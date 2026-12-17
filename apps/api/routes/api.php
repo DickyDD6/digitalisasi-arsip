@@ -19,7 +19,8 @@ Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware(['throttle:75,1', 'throttle.login.attempts'])
     ->name('login');
 
-Route::post('/auth/check-email', [AuthController::class, 'checkEmail']);
+Route::post('/auth/check-email', [AuthController::class, 'checkEmail'])
+    ->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -87,16 +88,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reports/generate', [ReportController::class, 'generate']);
     Route::get('/reports/dashboard', [ReportController::class, 'dashboardStats']);
     Route::get('/reports/qc-performance', [ReportController::class, 'qcPerformance']);
-
-    // test r2
-    Route::get('/test-r2', function () {
-        try {
-            $files = Storage::disk('r2')->files();
-
-            return response()->json(['status' => 'success', 'files' => $files]);
-        } catch (Exception $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()]);
-        }
-    });
 
 });

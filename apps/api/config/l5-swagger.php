@@ -65,10 +65,10 @@ return [
              * Middleware allows to prevent unexpected access to API documentation
              */
             'middleware' => [
-                'api' => [],
-                'asset' => [],
-                'docs' => [],
-                'oauth2_callback' => [],
+                'api' => ['swagger.local'],
+                'asset' => ['swagger.local'],
+                'docs' => ['swagger.local'],
+                'oauth2_callback' => ['swagger.local'],
             ],
 
             /*

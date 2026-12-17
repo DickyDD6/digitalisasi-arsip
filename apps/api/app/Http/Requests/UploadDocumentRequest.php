@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\DocumentType;
 use App\Enums\Prodi;
+use App\Models\Document;
 use App\Models\SystemSetting;
 use App\Rules\ValidPdfFile;
 use Illuminate\Foundation\Http\FormRequest;
@@ -16,7 +17,7 @@ class UploadDocumentRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true; // Authorization handled by Policy
+        return $this->user()?->can('create', Document::class) ?? false;
     }
 
     /**

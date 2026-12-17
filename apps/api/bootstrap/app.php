@@ -25,6 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'throttle.login.attempts' => \App\Http\Middleware\ThrottleLoginAttempts::class,
             'user.last_seen' => \App\Http\Middleware\UpdateUserLastSeen::class,
+            'swagger.local' => \App\Http\Middleware\AllowSwaggerInNonProduction::class,
+        ]);
+        $middleware->api(prepend: [
+            \App\Http\Middleware\SecurityHeaders::class,
         ]);
         $middleware->api(append: [
             \App\Http\Middleware\UpdateUserLastSeen::class,
