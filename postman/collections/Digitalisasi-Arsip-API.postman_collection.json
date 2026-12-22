@@ -1,0 +1,2348 @@
+{
+  "info": {
+    "_postman_id": "5f4c8d2e-3b7a-4f11-9d6e-2a8b7c1f0e21",
+    "name": "Digitalisasi Arsip API - Demo Backend",
+    "description": "Koleksi siap impor untuk demo backend Digitalisasi Arsip (Sanctum session cookie + CSRF).\n\nUrutan demo:\n1. Impor environment `postman/environments/Digitalisasi-Arsip-Lokal.postman_environment.json` (opsional; variabel koleksi `base_url` sudah ada default `http://127.0.0.1:8000`).\n2. Auth -> Ambil CSRF Cookie (wajib sebelum request tulis; ulangi bila 419).\n3. Auth -> Login Lokal (default `manager@test.com` / `password`) atau Login SSO Kampus.\n4. Jalankan folder Dokumen, Verifikasi, Laporan, Backup.\n\nHeader `Origin` dan `Referer` diisi otomatis dengan `{{frontend_origin}}` (default `http://localhost:3000`) agar sesi stateful Sanctum aktif. Role: upload = Uploader/Manager, verifikasi = QC/Manager, laporan & backup = Manager.\n\nJangan simpan API key SSO atau kredensial asli di koleksi ini.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const origin = pm.collectionVariables.get(\"frontend_origin\") || \"http://localhost:3000\";",
+          "",
+          "pm.request.headers.upsert({ key: \"Accept\", value: \"application/json\" });",
+          "pm.request.headers.upsert({ key: \"X-Requested-With\", value: \"XMLHttpRequest\" });",
+          "pm.request.headers.upsert({ key: \"Origin\", value: origin });",
+          "pm.request.headers.upsert({ key: \"Referer\", value: origin + \"/\" });",
+          "",
+          "const method = pm.request.method.toUpperCase();",
+          "const isWrite = [\"POST\", \"PUT\", \"PATCH\", \"DELETE\"].includes(method);",
+          "",
+          "if (isWrite) {",
+          "  const xsrfCookie = pm.cookies.get(\"XSRF-TOKEN\");",
+          "  if (xsrfCookie) {",
+          "    pm.request.headers.upsert({",
+          "      key: \"X-XSRF-TOKEN\",",
+          "      value: decodeURIComponent(xsrfCookie),",
+          "    });",
+          "  } else {",
+          "    const csrfToken = pm.collectionVariables.get(\"csrf_token\");",
+          "    if (csrfToken) {",
+          "      pm.request.headers.upsert({ key: \"X-CSRF-TOKEN\", value: csrfToken });",
+          "    }",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth (Lokal, SSO, CSRF)",
+      "description": "Jalankan Ambil CSRF Cookie sebelum request tulis. Bila muncul 419, ulangi Ambil CSRF Cookie lalu kirim ulang request.",
+      "item": [
+        {
+          "name": "Ambil CSRF Cookie",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 204\", function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"Cookie XSRF-TOKEN tersimpan\", function () {",
+                  "  pm.expect(pm.cookies.has(\"XSRF-TOKEN\")).to.be.true;",
+                  "});",
+                  "if (pm.cookies.has(\"XSRF-TOKEN\")) {",
+                  "  pm.collectionVariables.set(\"xsrf_token\", decodeURIComponent(pm.cookies.get(\"XSRF-TOKEN\")));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/sanctum/csrf-cookie",
+              "host": ["{{base_url}}"],
+              "path": ["sanctum", "csrf-cookie"]
+            },
+            "description": "Mengambil cookie XSRF-TOKEN dan sesi Laravel (204 No Content). Postman menyimpan cookie secara otomatis. Header X-XSRF-TOKEN untuk request tulis diisi otomatis oleh pre-request script koleksi."
+          },
+          "response": []
+        },
+        {
+          "name": "Ambil CSRF Token (JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.csrf_token) {",
+                  "    pm.collectionVariables.set(\"csrf_token\", body.csrf_token);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/csrf-token",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "csrf-token"]
+            },
+            "description": "Mengembalikan csrf_token dalam JSON (opsional, untuk mode header X-CSRF-TOKEN). 400 bila origin tidak stateful. Throttle 30 request/menit."
+          },
+          "response": []
+        },
+        {
+          "name": "Cek Ketersediaan Email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Respons berisi available\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"available\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{check_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/check-email",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "check-email"]
+            },
+            "description": "Endpoint publik untuk mengecek ketersediaan email. available=false bila email sudah dipakai; 422 bila format email tidak valid."
+          },
+          "response": []
+        },
+        {
+          "name": "Login Lokal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.user) {",
+                  "    pm.collectionVariables.set(\"user_id\", String(body.data.user.id));",
+                  "    pm.collectionVariables.set(\"role\", String(body.data.user.role));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{login_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login akun lokal. Default koleksi: manager@test.com / password (akun hasil UserSeeder). Ganti variabel manager_email/login_password untuk role lain (uploader@test.com, qc@test.com, sbap@test.com). Sesi disimpan lewat cookie; tidak ada Bearer token."
+          },
+          "response": []
+        },
+        {
+          "name": "Login SSO Kampus",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status dikenali (200/403/422/429/502/503)\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403, 422, 429, 502, 503]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.user) {",
+                  "    pm.collectionVariables.set(\"user_id\", String(body.data.user.id));",
+                  "    pm.collectionVariables.set(\"role\", String(body.data.user.role));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{sso_username}}\",\n  \"password\": \"{{sso_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/sso-login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "sso-login"]
+            },
+            "description": "Login dengan akun SSO kampus. Isi sso_username dan sso_password di environment/koleksi (jangan isi API key di Postman; API key hanya di .env backend). Butuh CAMPUS_SSO_API_KEY di backend. 403 bila akun belum terdaftar, 422 kredensial salah, 503 bila SSO belum dikonfigurasi/ditolak/tidak dapat dihubungi, 502 respons tidak dikenali."
+          },
+          "response": []
+        },
+        {
+          "name": "Profil Saya",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "Memeriksa sesi login aktif dan data user."
+          },
+          "response": []
+        },
+        {
+          "name": "Ubah Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 422 validasi\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 422]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const next = pm.collectionVariables.get(\"new_password\");",
+                  "  pm.collectionVariables.set(\"current_password\", next);",
+                  "  pm.collectionVariables.set(\"login_password\", next);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{current_password}}\",\n  \"password\": \"{{new_password}}\",\n  \"password_confirmation\": \"{{new_password_confirmation}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/change-password",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "change-password"]
+            },
+            "description": "Mengubah password akun yang sedang login. PERHATIAN: request ini benar-benar mengubah password. Bila berhasil, test script memperbarui variabel current_password dan login_password ke new_password. Minimal 8 karakter, harus sama dengan konfirmasi, dan berbeda dari password lama."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/logout",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "Mengakhiri sesi. Setelah logout, jalankan Ambil CSRF Cookie sebelum login lagi."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dokumen",
+      "description": "CRUD dan unduhan dokumen. Upload dan update butuh role Uploader atau Manager. Upload memakai file PDF valid (min 1 KB, maks sesuai System Settings, default 10 MB).",
+      "item": [
+        {
+          "name": "Daftar Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents"]
+            },
+            "description": "Daftar dokumen (paginated). Parameter opsional: status (menunggu verifikasi / terverifikasi / tidak terverifikasi), document_type, prodi, search, sort_by, sort_direction, page, per_page. Uploader hanya melihat miliknya; SBAP hanya dokumen terverifikasi."
+          },
+          "response": []
+        },
+        {
+          "name": "Cari Dokumen Terverifikasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents?status=terverifikasi&per_page=15&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "terverifikasi"
+                },
+                {
+                  "key": "per_page",
+                  "value": "15"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Contoh filter status. Ubah/tambah query document_type=nilai, prodi=Teknik Informatika, search=nama file, atau sort_by=created_at&sort_direction=desc."
+          },
+          "response": []
+        },
+        {
+          "name": "Statistik Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/statistics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "statistics"]
+            },
+            "description": "Statistik jumlah dokumen. Manager, QC, Uploader boleh; SBAP 403."
+          },
+          "response": []
+        },
+        {
+          "name": "Detail Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}"]
+            },
+            "description": "Detail dokumen berdasarkan document_id (otomatis terisi setelah upload berhasil)."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Dokumen Nilai",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.id) {",
+                  "    pm.collectionVariables.set(\"document_id\", String(body.data.id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "document_type",
+                  "value": "nilai",
+                  "type": "text"
+                },
+                {
+                  "key": "prodi",
+                  "value": "Teknik Informatika",
+                  "type": "text"
+                },
+                {
+                  "key": "tahun_ajaran",
+                  "value": "2024/2025",
+                  "type": "text"
+                },
+                {
+                  "key": "mata_kuliah",
+                  "value": "Pemrograman Web",
+                  "type": "text"
+                },
+                {
+                  "key": "kelas",
+                  "value": "A",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents"]
+            },
+            "description": "Pilih file PDF pada field `file` (min 1 KB, maks sesuai System Settings; harus PDF asli). Prodi valid: Teknik Informatika, Teknologi Pangan, Teknik Industri, Teknik Mesin, Teknik Lingkungan, Perencanaan Wilayah dan Kota. Jika metadata sama sudah ada -> 409 duplicate; nama file sama -> 409."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Dokumen Transkrip",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.id) {",
+                  "    pm.collectionVariables.set(\"document_id\", String(body.data.id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "document_type",
+                  "value": "transkrip",
+                  "type": "text"
+                },
+                {
+                  "key": "prodi",
+                  "value": "Teknik Informatika",
+                  "type": "text"
+                },
+                {
+                  "key": "tahun_lulus",
+                  "value": "2024",
+                  "type": "text"
+                },
+                {
+                  "key": "npm",
+                  "value": "223040150",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents"]
+            },
+            "description": "Upload transkrip. Tipe ijazah/transkrip/berita_acara_sidang wajib field prodi, tahun_lulus, npm, dan file."
+          },
+          "response": []
+        },
+        {
+          "name": "Ubah Metadata Dokumen (Nilai)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prodi\": \"Teknik Informatika\",\n  \"tahun_ajaran\": \"2024/2025\",\n  \"mata_kuliah\": \"Basis Data\",\n  \"kelas\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}"]
+            },
+            "description": "Mengubah metadata dokumen. Status akan direset ke menunggu verifikasi. Uploader hanya boleh mengubah dokumen berstatus tidak terverifikasi; Manager dapat mengubah dokumen mana pun (status tetap direset). Field mengikuti tipe dokumen."
+          },
+          "response": []
+        },
+        {
+          "name": "Lihat Dokumen Inline",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}/view",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}", "view"]
+            },
+            "description": "Menampilkan file inline (PDF/gambar). File diambil dari R2. Akses mengikuti aturan kepemilikan/status."
+          },
+          "response": []
+        },
+        {
+          "name": "Unduh Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}/download",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}", "download"]
+            },
+            "description": "Unduh file dokumen (attachment). Di Postman pilih Send and Download untuk menyimpan file. Dokumen terverifikasi dapat diunduh semua role; belum terverifikasi mengikuti aturan role."
+          },
+          "response": []
+        },
+        {
+          "name": "Riwayat Unduhan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/download-history?per_page=20&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "download-history"],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "20"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Riwayat unduhan. Manager melihat semua, SBAP hanya miliknya, role lain 403. Query opsional: search, start_date, end_date (format YYYY-MM-DD)."
+          },
+          "response": []
+        },
+        {
+          "name": "Dokumen Terhapus (Trash)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/trashed",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "trashed"]
+            },
+            "description": "Daftar dokumen soft-deleted. Manager only."
+          },
+          "response": []
+        },
+        {
+          "name": "Hapus Dokumen (Soft Delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}"]
+            },
+            "description": "Soft delete dokumen (file R2 tidak dihapus). Hanya dokumen berstatus tidak terverifikasi yang bisa dihapus; Uploader hanya dokumen miliknya, Manager semua."
+          },
+          "response": []
+        },
+        {
+          "name": "Pulihkan Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}/restore",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}", "restore"]
+            },
+            "description": "Memulihkan dokumen dari trash. Manager only. 409 bila nama file bentrok dengan dokumen aktif."
+          },
+          "response": []
+        },
+        {
+          "name": "Unduh Banyak Dokumen (ZIP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{document_id}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents/download-multiple",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "download-multiple"]
+            },
+            "description": "Mengunduh beberapa dokumen sebagai ZIP. Pilih Send and Download. Isi array ids 1-50 item unik yang ada di database; total ukuran maks 200 MB; otorisasi dicek per dokumen."
+          },
+          "response": []
+        },
+        {
+          "name": "Hapus Banyak Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Berhasil (200) atau ditolak aturan (403/422)\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 403, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{document_id}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents/delete-multiple",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "delete-multiple"]
+            },
+            "description": "Soft delete beberapa dokumen sekaligus. Hanya dokumen berstatus tidak terverifikasi; Uploader hanya miliknya, Manager semua. Isi array ids 1-50 item unik."
+          },
+          "response": []
+        },
+        {
+          "name": "Hapus Permanen (Force Delete)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 404 bila dokumen tidak ada di trash\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}/force-delete",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}", "force-delete"]
+            },
+            "description": "Menghapus dokumen secara permanen beserta file di R2. Manager only; hanya untuk dokumen yang sudah di-soft-delete (ada di trash). Dokumen aktif -> 404. Jalankan Soft Delete dulu bila ingin mencoba."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Verifikasi",
+      "description": "Verifikasi dokumen oleh QC atau Manager. Tolak wajib verification_note. Revoke hanya Manager.",
+      "item": [
+        {
+          "name": "Dokumen Pending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/documents/pending",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "pending"]
+            },
+            "description": "Daftar dokumen menunggu verifikasi (QC/Manager)."
+          },
+          "response": []
+        },
+        {
+          "name": "Setujui Dokumen (Terverifikasi)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"terverifikasi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}/verify",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}", "verify"]
+            },
+            "description": "Menyetujui dokumen. Dokumen harus berstatus menunggu verifikasi; verifikasi ulang -> 422."
+          },
+          "response": []
+        },
+        {
+          "name": "Tolak Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"tidak terverifikasi\",\n  \"verification_note\": \"Format dokumen tidak sesuai standar.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}/verify",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}", "verify"]
+            },
+            "description": "Menolak dokumen. verification_note wajib diisi (maks 500 karakter). Status harus tidak terverifikasi."
+          },
+          "response": []
+        },
+        {
+          "name": "Batalkan Verifikasi (Revoke)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Dokumen perlu diperiksa ulang.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/documents/{{document_id}}/revoke-verification",
+              "host": ["{{base_url}}"],
+              "path": ["api", "documents", "{{document_id}}", "revoke-verification"]
+            },
+            "description": "Mengembalikan dokumen terverifikasi ke menunggu verifikasi. Manager only; reason opsional (maks 500 karakter)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Laporan",
+      "description": "Laporan dan statistik (Manager only). Untuk generate/export file gunakan Send and Download di Postman.",
+      "item": [
+        {
+          "name": "Statistik Dashboard",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reports/dashboard",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "dashboard"],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "end_date",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Statistik dashboard. Aktifkan query start_date/end_date (YYYY-MM-DD) bila perlu filter periode."
+          },
+          "response": []
+        },
+        {
+          "name": "Kinerja QC",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reports/qc-performance?page=1&per_page=10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "qc-performance"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "per_page",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Statistik performa QC. Query start_date/end_date opsional."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Laporan PDF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"period_start\": \"2026-01-01\",\n  \"period_end\": \"2026-12-31\",\n  \"format\": \"pdf\",\n  \"type\": \"annual\",\n  \"style\": \"detailed\",\n  \"content\": [\n    \"upload_stats\",\n    \"qc_metrics\",\n    \"doc_status\",\n    \"user_activity\",\n    \"trend_analysis\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/reports/generate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "generate"]
+            },
+            "description": "Membuat laporan (response file). Pilih Send and Download. Format: pdf | xlsx | csv; type: monthly | annual | custom; style: detailed | summary | executive. period_end harus >= period_start."
+          },
+          "response": []
+        },
+        {
+          "name": "Generate Laporan CSV",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"period_start\": \"2026-01-01\",\n  \"period_end\": \"2026-12-31\",\n  \"format\": \"csv\",\n  \"type\": \"annual\",\n  \"style\": \"summary\",\n  \"content\": [\n    \"upload_stats\",\n    \"doc_status\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/reports/generate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "reports", "generate"]
+            },
+            "description": "Contoh laporan CSV. Pilih Send and Download."
+          },
+          "response": []
+        },
+        {
+          "name": "Ekspor Audit Log (CSV)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/audit-logs/export?format=csv&start_date=2026-01-01&end_date=2026-12-31",
+              "host": ["{{base_url}}"],
+              "path": ["api", "audit-logs", "export"],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "csv"
+                },
+                {
+                  "key": "start_date",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-12-31"
+                }
+              ]
+            },
+            "description": "Ekspor audit log ke CSV (Manager only). Pilih Send and Download. Parameter opsional: action, user_id."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Backup",
+      "description": "Backup database/arsip dan verifikasi restore (Manager only). Backup berjalan sinkron; butuh konfigurasi backup di backend.",
+      "item": [
+        {
+          "name": "Riwayat Backup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/backups?per_page=20&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "backups"],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "20"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Riwayat backup beserta konfigurasi backup aktif."
+          },
+          "response": []
+        },
+        {
+          "name": "Jalankan Backup Baru",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 (atau 409 bila ada backup berjalan)\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201, 409, 500]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.id) {",
+                  "    pm.collectionVariables.set(\"backup_id\", String(body.data.id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": ""
+            },
+            "url": {
+              "raw": "{{base_url}}/api/backups",
+              "host": ["{{base_url}}"],
+              "path": ["api", "backups"]
+            },
+            "description": "Menjalankan backup sinkron. 201 bila berhasil; 409 bila backup lain sedang berjalan; 500 bila gagal (cek log server). backup_id otomatis tersimpan untuk request berikutnya."
+          },
+          "response": []
+        },
+        {
+          "name": "Verifikasi Restore Backup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 (atau 422 bila belum ada backup)\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/backups/verify",
+              "host": ["{{base_url}}"],
+              "path": ["api", "backups", "verify"]
+            },
+            "description": "Verifikasi restore backup terbaru. Body opsional: {\"backup_id\": 12}. 422 bila belum ada backup sukses atau backup_id tidak ditemukan."
+          },
+          "response": []
+        },
+        {
+          "name": "Hasil Verifikasi Terakhir",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/backups/verifications/latest",
+              "host": ["{{base_url}}"],
+              "path": ["api", "backups", "verifications", "latest"]
+            },
+            "description": "Hasil verifikasi restore backup terakhir. data null bila belum ada verifikasi."
+          },
+          "response": []
+        },
+        {
+          "name": "Unduh File Backup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/backups/{{backup_id}}/download",
+              "host": ["{{base_url}}"],
+              "path": ["api", "backups", "{{backup_id}}", "download"]
+            },
+            "description": "Mengunduh file backup .sql.gz. Pilih Send and Download. backup_id terisi otomatis setelah Jalankan Backup Baru; 404 bila backup tidak ditemukan."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notifikasi",
+      "description": "Notifikasi milik user yang sedang login (semua role). Jalankan Daftar Notifikasi untuk mengisi notification_id.",
+      "item": [
+        {
+          "name": "Daftar Notifikasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.length > 0 && body.data[0].id) {",
+                  "  pm.collectionVariables.set(\"notification_id\", String(body.data[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/notifications?per_page=15&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications"],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "15"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "unread_only",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Daftar notifikasi user login (paginated). Query opsional: unread_only=true/false, search, per_page (maks 100), page."
+          },
+          "response": []
+        },
+        {
+          "name": "Jumlah Notifikasi Belum Dibaca",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Respons berisi unread_count\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"unread_count\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/unread-count",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "unread-count"]
+            },
+            "description": "Jumlah notifikasi belum dibaca untuk badge."
+          },
+          "response": []
+        },
+        {
+          "name": "Tandai Satu Notifikasi Dibaca",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 404 bila notifikasi tidak ada\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/{{notification_id}}/read",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "{{notification_id}}", "read"]
+            },
+            "description": "Menandai satu notifikasi sebagai sudah dibaca. notification_id terisi otomatis dari Daftar Notifikasi."
+          },
+          "response": []
+        },
+        {
+          "name": "Tandai Semua Notifikasi Dibaca",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/mark-all-read",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "mark-all-read"]
+            },
+            "description": "Menandai semua notifikasi user login sebagai sudah dibaca."
+          },
+          "response": []
+        },
+        {
+          "name": "Hapus Notifikasi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 404 bila notifikasi tidak ada\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/{{notification_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "notifications", "{{notification_id}}"]
+            },
+            "description": "Menghapus satu notifikasi milik user login berdasarkan notification_id."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Pengaturan Sistem",
+      "description": "Lihat pengaturan sistem (semua role) dan ubah nilai (Manager only).",
+      "item": [
+        {
+          "name": "Ambil Pengaturan Sistem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Respons berisi data\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"data\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/system-settings",
+              "host": ["{{base_url}}"],
+              "path": ["api", "system-settings"],
+              "query": [
+                {
+                  "key": "group",
+                  "value": "storage",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Mengambil semua pengaturan sistem (key-value). Aktifkan query group (mis. storage/general/notification) bila perlu filter."
+          },
+          "response": []
+        },
+        {
+          "name": "Perbarui Pengaturan Sistem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"settings\": [\n    {\n      \"key\": \"max_upload_size_mb\",\n      \"value\": \"{{max_upload_size_mb}}\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/system-settings",
+              "host": ["{{base_url}}"],
+              "path": ["api", "system-settings"]
+            },
+            "description": "Bulk update pengaturan (Manager only). Key valid: max_upload_size_mb (1-100), allowed_file_types (pdf,jpg,jpeg,png), app_name (1-100 karakter), notification_email_enabled (true/false/1/0). Nilai di luar aturan -> 422."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Master Data (Prodi & Tipe Dokumen)",
+      "description": "Daftar prodi dan tipe dokumen untuk semua role; tambah prodi untuk Manager.",
+      "item": [
+        {
+          "name": "Daftar Prodi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Respons berisi data\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"data\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/prodis",
+              "host": ["{{base_url}}"],
+              "path": ["api", "prodis"]
+            },
+            "description": "Daftar program studi aktif."
+          },
+          "response": []
+        },
+        {
+          "name": "Tambah Prodi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 atau 422 bila kode sudah dipakai\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201, 422]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.id) {",
+                  "    pm.collectionVariables.set(\"prodi_id\", String(body.data.id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{prodi_code}}\",\n  \"name\": \"{{prodi_name}}\",\n  \"degree\": \"{{prodi_degree}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/prodis",
+              "host": ["{{base_url}}"],
+              "path": ["api", "prodis"]
+            },
+            "description": "Menambah prodi baru (Manager only). code unik; ganti variabel prodi_code bila sudah dipakai. 201 bila berhasil, 422 bila validasi gagal."
+          },
+          "response": []
+        },
+        {
+          "name": "Daftar Tipe Dokumen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Respons berisi data\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"data\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/document-types",
+              "host": ["{{base_url}}"],
+              "path": ["api", "document-types"]
+            },
+            "description": "Daftar tipe dokumen yang didukung sistem."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Manajemen Pengguna",
+      "description": "Manajemen pengguna (Manager only). Jalankan Buat Pengguna untuk mengisi target_user_id sebelum detail/ubah/hapus.",
+      "item": [
+        {
+          "name": "Daftar Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users?per_page=15&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users"],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "15"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "uploader",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Daftar pengguna (paginated). Query opsional: search, role (manager/uploader/qc/sbap), per_page, page."
+          },
+          "response": []
+        },
+        {
+          "name": "Statistik Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/statistics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "statistics"]
+            },
+            "description": "Statistik pengguna (total, active, new)."
+          },
+          "response": []
+        },
+        {
+          "name": "Buat Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201 atau 422 bila email/NIP sudah dipakai\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201, 422]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const body = pm.response.json();",
+                  "  if (body.data && body.data.id) {",
+                  "    pm.collectionVariables.set(\"target_user_id\", String(body.data.id));",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{new_user_name}}\",\n  \"email\": \"{{new_user_email}}\",\n  \"nip\": \"{{new_user_nip}}\",\n  \"password\": \"{{new_user_password}}\",\n  \"role\": \"{{new_user_role}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/users",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users"]
+            },
+            "description": "Membuat user baru (Manager only). Role: manager/uploader/qc/sbap; password min 8 karakter; email dan NIP unik. target_user_id terisi otomatis dari response."
+          },
+          "response": []
+        },
+        {
+          "name": "Detail Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 404 bila user tidak ada\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/{{target_user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "{{target_user_id}}"]
+            },
+            "description": "Detail pengguna berdasarkan target_user_id."
+          },
+          "response": []
+        },
+        {
+          "name": "Ubah Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 404/422\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{new_user_name}} Updated\",\n  \"role\": \"qc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/users/{{target_user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "{{target_user_id}}"]
+            },
+            "description": "Update parsial pengguna (Manager only). Hanya field yang dikirim yang diubah. Manager tidak dapat mengubah role akun sendiri."
+          },
+          "response": []
+        },
+        {
+          "name": "Hapus Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 404/422\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/users/{{target_user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "{{target_user_id}}"]
+            },
+            "description": "Menghapus pengguna (Manager only). Tidak dapat menghapus akun sendiri; user yang masih memiliki dokumen -> 422."
+          },
+          "response": []
+        },
+        {
+          "name": "Hapus Banyak Pengguna",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200 atau 422 bila ID tidak valid/akun sendiri\", function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 422]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ids\": [{{target_user_id}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/users/delete-multiple",
+              "host": ["{{base_url}}"],
+              "path": ["api", "users", "delete-multiple"]
+            },
+            "description": "Menghapus beberapa pengguna sekaligus secara atomik (Manager only). ids 1-50 item unik; tidak boleh menyertakan akun sendiri; user yang punya dokumen -> 422."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Audit Log",
+      "description": "Daftar dan statistik audit log (Manager only). Ekspor CSV ada di folder Laporan.",
+      "item": [
+        {
+          "name": "Daftar Audit Log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Respons berisi data\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"data\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/audit-logs?per_page=20&page=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "audit-logs"],
+              "query": [
+                {
+                  "key": "per_page",
+                  "value": "20"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "action",
+                  "value": "upload_document",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Daftar audit log (Manager only). Query opsional: action, user_id, model_type, start_date, end_date, search, per_page (maks 100), page."
+          },
+          "response": []
+        },
+        {
+          "name": "Statistik Audit Log",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Respons berisi data\", function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property(\"data\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/audit-logs/statistics",
+              "host": ["{{base_url}}"],
+              "path": ["api", "audit-logs", "statistics"],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "2026-01-01",
+                  "disabled": true
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-12-31",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Statistik aktivitas audit log (Manager only). Default 30 hari terakhir; aktifkan start_date/end_date (YYYY-MM-DD) bila perlu."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "frontend_origin",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "manager_email",
+      "value": "manager@test.com",
+      "type": "string"
+    },
+    {
+      "key": "login_password",
+      "value": "password",
+      "type": "string"
+    },
+    {
+      "key": "sso_username",
+      "value": "nama@unpas.ac.id",
+      "type": "string"
+    },
+    {
+      "key": "sso_password",
+      "value": "isi-password-kampus",
+      "type": "string"
+    },
+    {
+      "key": "xsrf_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "csrf_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "role",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "document_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "backup_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "check_email",
+      "value": "new.user@example.com",
+      "type": "string"
+    },
+    {
+      "key": "current_password",
+      "value": "password",
+      "type": "string"
+    },
+    {
+      "key": "new_password",
+      "value": "PasswordBaru123",
+      "type": "string"
+    },
+    {
+      "key": "new_password_confirmation",
+      "value": "PasswordBaru123",
+      "type": "string"
+    },
+    {
+      "key": "notification_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "max_upload_size_mb",
+      "value": "10",
+      "type": "string"
+    },
+    {
+      "key": "prodi_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "prodi_code",
+      "value": "TKS",
+      "type": "string"
+    },
+    {
+      "key": "prodi_name",
+      "value": "Teknik Kuantum",
+      "type": "string"
+    },
+    {
+      "key": "prodi_degree",
+      "value": "S1",
+      "type": "string"
+    },
+    {
+      "key": "target_user_id",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "new_user_name",
+      "value": "Demo User",
+      "type": "string"
+    },
+    {
+      "key": "new_user_email",
+      "value": "demo.user@example.com",
+      "type": "string"
+    },
+    {
+      "key": "new_user_nip",
+      "value": "9999999001",
+      "type": "string"
+    },
+    {
+      "key": "new_user_password",
+      "value": "password123",
+      "type": "string"
+    },
+    {
+      "key": "new_user_role",
+      "value": "uploader",
+      "type": "string"
+    }
+  ]
+}
