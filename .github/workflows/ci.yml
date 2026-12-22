@@ -2,85 +2,86 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ dev ]
+    branches: [ dev, main ]
   pull_request:
-    branches: [ dev ]
+    branches: [ dev, main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   dashboard-ci:
-    name: Dashboard (Next.js) - Lint, Typecheck & Build
+    name: Dashboard (Next.js) - Audit, Typecheck & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.29.3
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: "pnpm"
 
-      - name: Install Node Dependencies
-        run: pnpm install
+      - name: Install Node Dependencies (lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Dependency Security Gate (production)
+        run: pnpm audit --prod --audit-level=low
 
       - name: Check TypeScript Compilation
-        run: pnpm check-types
+        working-directory: apps/dashboard
+        run: pnpm exec tsc --noEmit
 
       - name: Build Next.js Dashboard
         run: pnpm build
 
   api-ci:
-    name: Backend API (Laravel) - Setup & Lint
+    name: Backend API (Laravel) - Audit & Pest
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
-    services:
-      mysql:
-        image: mysql:8.0
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: yes
-          MYSQL_DATABASE: digital_archive_testing
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=3
+    defaults:
+      run:
+        working-directory: apps/api
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Setup PHP 8.4
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: "8.4"
-          extensions: mbstring, dom, fileinfo, mysql, pdo_mysql, bcmath, json, openssl, ctype, tokenizer, xml
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3, bcmath, json, openssl, ctype, tokenizer, xml, zip, gd, intl
           coverage: none
 
-      - name: Install Composer Dependencies
-        working-directory: apps/api
+      - name: Install Composer Dependencies (lockfile)
         run: composer install --prefer-dist --no-interaction --no-progress
 
+      - name: Dependency Security Gate (production)
+        run: composer audit --locked --no-dev --format=summary
+
+      - name: Report development advisories (non-blocking)
+        continue-on-error: true
+        run: composer audit --locked --format=summary
+
       - name: Copy Environment Testing File
-        working-directory: apps/api
         run: cp .env.example .env.testing
 
       - name: Generate Application Key
-        working-directory: apps/api
         run: php artisan key:generate --env=testing
 
-      - name: Run Database Migrations
-        working-directory: apps/api
-        env:
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 3306
-          DB_DATABASE: digital_archive_testing
-          DB_USERNAME: root
-          DB_PASSWORD: ""
-        run: php artisan migrate --force --env=testing
+      - name: Run Pest Test Suite
+        run: php artisan test

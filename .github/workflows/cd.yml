@@ -4,31 +4,48 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: Continuous Deployment (Production)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Setup Node.js & pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.29.3
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: "pnpm"
 
-      - name: Install Monorepo Dependencies
-        run: pnpm install
+      - name: Install Monorepo Dependencies (lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Dependency Security Gate (production)
+        run: pnpm audit --prod --audit-level=low
+
+      - name: Check TypeScript Compilation
+        working-directory: apps/dashboard
+        run: pnpm exec tsc --noEmit
 
       - name: Build Next.js Dashboard Production Bundle
         run: pnpm build
 
       - name: Deployment Step Summary
         run: |
-          echo "🚀 Build & Automated CI Checks Successful!"
-          echo "Ready for production deployment of Digital Arsip FT UNPAS."
+          echo "Build & automated security checks successful."
+          echo "No automatic deployment is performed by this workflow."
