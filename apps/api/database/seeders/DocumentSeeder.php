@@ -14,6 +14,9 @@ class DocumentSeeder extends Seeder
      */
     public function run(): void
     {
+        // Dummy files must always go to local public storage, never R2.
+        $disk = Storage::disk('public');
+
         // Ensure dummy files exist for each document type
         $dummyContent = '%PDF-1.4
 1 0 obj
@@ -84,13 +87,13 @@ startxref
             $filePath = $directory . '/test.pdf';
 
             // Create directory if not exists
-            if (!Storage::exists($directory)) {
-                Storage::makeDirectory($directory);
+            if (!$disk->exists($directory)) {
+                $disk->makeDirectory($directory);
             }
 
             // Create dummy PDF if not exists
-            if (!Storage::exists($filePath)) {
-                Storage::put($filePath, $dummyContent);
+            if (!$disk->exists($filePath)) {
+                $disk->put($filePath, $dummyContent);
                 $this->command->info("Created dummy PDF at: {$filePath}");
             }
         }
@@ -112,8 +115,8 @@ startxref
             );
 
             // Pastikan folder ada
-            if (!Storage::disk('public')->exists($directory)) {
-                Storage::disk('public')->makeDirectory($directory);
+            if (!$disk->exists($directory)) {
+                $disk->makeDirectory($directory);
                 $this->command->info("Created directory: {$directory}");
             }
 
@@ -122,7 +125,7 @@ startxref
                 $filename = uniqid() . "_test_{$i}.pdf";
                 $filePath = $directory . '/' . $filename;
 
-                Storage::disk('public')->put($filePath, $dummyContent);
+                $disk->put($filePath, $dummyContent);
                 $this->command->info("Created dummy PDF at: {$filePath}");
             }
         }
