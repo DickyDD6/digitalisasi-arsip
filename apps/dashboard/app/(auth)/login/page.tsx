@@ -4,6 +4,8 @@ import { useAppForm } from "@/shared/components/forms/form-context";
 import {
   LoginForm,
   loginFormOptions,
+  SsoLoginForm,
+  ssoLoginFormOptions,
 } from "@/shared/components/forms/form/auth/login";
 import {
   Card,
@@ -13,7 +15,8 @@ import {
   CardTitle,
 } from "@repo/ui/card";
 import { FieldSet } from "@repo/ui/field";
-import { useLogin } from "@/features/auth/hooks/use-login";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import { useLogin, useSsoLogin } from "@/features/auth/hooks/use-login";
 import { useTimeAgo } from "@/shared/hooks/use-time-ago";
 import { isAxiosError } from "axios";
 import Image from "next/image";
@@ -23,7 +26,38 @@ import { toast } from "sonner";
 export default function LoginPage() {
   const router = useRouter();
   const { mutateAsync } = useLogin();
+  const { mutateAsync: ssoMutateAsync } = useSsoLogin();
   const { timeAgo } = useTimeAgo();
+
+  const showLoginError = (err: unknown) => {
+    if (isAxiosError(err)) {
+      const status = err.response?.status;
+      const backendMsg = err.response?.data?.message;
+      const lockedUntil = err.response?.data?.locked_until;
+
+      const errorMsg =
+        backendMsg ||
+        "Email atau password salah. Silakan periksa kembali credentials Anda.";
+
+      if (status === 401 || status === 422 || status === 400) {
+        toast.error("Login Gagal", {
+          description: `${errorMsg}${lockedUntil ? `. Silakan coba lagi ${timeAgo(lockedUntil)}` : ""}`,
+        });
+      } else if (status === 403) {
+        toast.error("Akses Ditolak", {
+          description: errorMsg || "Akun Anda tidak memiliki akses ke sistem.",
+        });
+      } else {
+        toast.error("Terjadi Kesalahan Server", {
+          description: errorMsg || "Silakan coba beberapa saat lagi.",
+        });
+      }
+    } else {
+      toast.error("Login Gagal", {
+        description: "Email atau password salah. Silakan coba lagi.",
+      });
+    }
+  };
 
   const form = useAppForm({
     ...loginFormOptions,
@@ -39,33 +73,26 @@ export default function LoginPage() {
         });
         router.replace("/");
       } catch (err) {
-        if (isAxiosError(err)) {
-          const status = err.response?.status;
-          const backendMsg = err.response?.data?.message;
-          const lockedUntil = err.response?.data?.locked_until;
+        showLoginError(err);
+      }
+    },
+  });
 
-          const errorMsg =
-            backendMsg ||
-            "Email atau password salah. Silakan periksa kembali credentials Anda.";
+  const ssoForm = useAppForm({
+    ...ssoLoginFormOptions,
+    onSubmit: async ({ value }) => {
+      try {
+        await ssoMutateAsync({
+          username: value.username,
+          password: value.password,
+        });
 
-          if (status === 401 || status === 422 || status === 400) {
-            toast.error("Login Gagal", {
-              description: `${errorMsg}${lockedUntil ? `. Silakan coba lagi ${timeAgo(lockedUntil)}` : ""}`,
-            });
-          } else if (status === 403) {
-            toast.error("Akses Ditolak", {
-              description: "Akun Anda tidak memiliki akses ke sistem.",
-            });
-          } else {
-            toast.error("Terjadi Kesalahan Server", {
-              description: errorMsg || "Silakan coba beberapa saat lagi.",
-            });
-          }
-        } else {
-          toast.error("Login Gagal", {
-            description: "Email atau password salah. Silakan coba lagi.",
-          });
-        }
+        toast.success("Login Berhasil", {
+          description: "Selamat datang di Sistem Digital Arsip FT Unpas.",
+        });
+        router.replace("/");
+      } catch (err) {
+        showLoginError(err);
       }
     },
   });
@@ -101,28 +128,60 @@ export default function LoginPage() {
         <CardHeader className="px-0">
           <CardTitle className="text-2xl">Welcome Back</CardTitle>
           <CardDescription>
-            Masukkan Credentials Anda untuk Melanjutkan.
+            Masuk dengan akun lokal atau akun SSO kampus Anda.
           </CardDescription>
         </CardHeader>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            form.handleSubmit();
-          }}
-        >
-          <FieldSet>
-            <LoginForm form={form} />
+        <Tabs defaultValue="local" className="w-full">
+          <TabsList className="bg-muted/60 p-1 rounded-xl w-full">
+            <TabsTrigger value="local" className="text-xs font-medium">
+              Login Lokal
+            </TabsTrigger>
+            <TabsTrigger value="sso" className="text-xs font-medium">
+              SSO Kampus
+            </TabsTrigger>
+          </TabsList>
 
-            <form.AppForm>
-              <form.SubmitButton label="Login" />
-            </form.AppForm>
-            <p className="text-center text-xs text-muted-foreground">
-              &copy; 2026 Digital Archive. All rights reserved.
-            </p>
-          </FieldSet>
-        </form>
+          <TabsContent value="local" className="mt-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                form.handleSubmit();
+              }}
+            >
+              <FieldSet>
+                <LoginForm form={form} />
+
+                <form.AppForm>
+                  <form.SubmitButton label="Login" />
+                </form.AppForm>
+              </FieldSet>
+            </form>
+          </TabsContent>
+
+          <TabsContent value="sso" className="mt-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                ssoForm.handleSubmit();
+              }}
+            >
+              <FieldSet>
+                <SsoLoginForm form={ssoForm} />
+
+                <ssoForm.AppForm>
+                  <ssoForm.SubmitButton label="Login dengan SSO" />
+                </ssoForm.AppForm>
+              </FieldSet>
+            </form>
+          </TabsContent>
+        </Tabs>
+
+        <p className="text-center text-xs text-muted-foreground">
+          &copy; 2026 Digital Archive. All rights reserved.
+        </p>
       </CardContent>
     </Card>
   );

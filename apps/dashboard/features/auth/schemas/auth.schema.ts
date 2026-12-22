@@ -5,4 +5,9 @@ const login = z.object({
   password: z.string(),
 });
 
-export const AUTH_SCHEMA = { login };
+const ssoLogin = z.object({
+  username: z.string().min(1, "Username atau email kampus wajib diisi"),
+  password: z.string().min(1, "Kata sandi kampus wajib diisi"),
+});
+
+export const AUTH_SCHEMA = { login, ssoLogin };

@@ -19,8 +19,16 @@ Route::post('/auth/login', [AuthController::class, 'login'])
     ->middleware(['throttle:75,1', 'throttle.login.attempts'])
     ->name('login');
 
+Route::post('/auth/sso-login', [AuthController::class, 'ssoLogin'])
+    ->middleware(['throttle:10,1', 'throttle.login.attempts'])
+    ->name('sso-login');
+
 Route::post('/auth/check-email', [AuthController::class, 'checkEmail'])
     ->middleware('throttle:10,1');
+
+Route::get('/auth/csrf-token', [AuthController::class, 'csrfToken'])
+    ->middleware('throttle:30,1')
+    ->name('csrf-token');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -75,8 +83,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/documents/{document}/view', [DocumentDownloadController::class, 'view']);
 
     // Document Restore & Force Delete (Manager only)
-    Route::post('/documents/{id}/restore', [DocumentController::class, 'restore']);
-    Route::delete('/documents/{id}/force-delete', [DocumentController::class, 'forceDestroy']);
+    Route::post('/documents/{id}/restore', [DocumentController::class, 'restore'])->whereNumber('id');
+    Route::delete('/documents/{id}/force-delete', [DocumentController::class, 'forceDestroy'])->whereNumber('id');
 
     // Revoke Verification (Manager only): terverifikasi -> menunggu verifikasi
     Route::post('/documents/{document}/revoke-verification', [DocumentController::class, 'revokeVerification']);

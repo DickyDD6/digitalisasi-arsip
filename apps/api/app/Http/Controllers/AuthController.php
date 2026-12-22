@@ -3,12 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AuditAction;
+use App\Enums\UserRole;
 use App\Http\Requests\ChangePasswordRequest;
 use App\Http\Requests\CheckEmailRequest;
 use App\Http\Requests\LoginRequest;
+use App\Http\Requests\SsoLoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\AuditLog;
+use App\Models\User;
+use App\Services\CampusSsoService;
 use App\Services\LoginAttemptService;
+use Illuminate\Support\Str;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +40,53 @@ class AuthController extends Controller
     {
         // This method is handled by Sanctum directly.
         // The annotation is placed here for documentation purposes only.
+    }
+
+    /**
+     * Return the session CSRF token as JSON so a cross-origin dashboard can
+     * send it through the X-CSRF-TOKEN header without reading the backend
+     * domain's XSRF-TOKEN cookie.
+     */
+    #[OA\Get(
+        path: '/api/auth/csrf-token',
+        operationId: 'getCsrfToken',
+        summary: 'Get CSRF Token (JSON)',
+        description: "Mengembalikan CSRF token sesi aktif dalam bentuk JSON (Public, throttle 30 request/menit).\n\nGunakan nilai `csrf_token` pada header `X-CSRF-TOKEN` untuk request tulis dari dashboard cross-origin yang tidak dapat membaca cookie `XSRF-TOKEN` domain backend. Panggil setelah `GET /sanctum/csrf-cookie` atau selama sesi aktif. Respons `400` bila request tidak memiliki sesi (mis. origin tidak terdaftar di `SANCTUM_STATEFUL_DOMAINS`).",
+        tags: ['Authentication'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'CSRF token sesi',
+                content: new OA\JsonContent(
+                    required: ['csrf_token'],
+                    properties: [
+                        new OA\Property(property: 'csrf_token', type: 'string', example: 'Jb2kcsrftokenexample'),
+                    ]
+                )
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'Sesi tidak tersedia untuk origin ini',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string', example: 'Sesi tidak tersedia untuk origin ini.'),
+                    ]
+                )
+            ),
+            new OA\Response(response: 429, description: 'Terlalu banyak request (throttle 30 request/menit)'),
+        ]
+    )]
+    public function csrfToken(Request $request): JsonResponse
+    {
+        if (! $request->hasSession()) {
+            return response()->json([
+                'message' => 'Sesi tidak tersedia untuk origin ini.',
+            ], 400);
+        }
+
+        return response()->json([
+            'csrf_token' => csrf_token(),
+        ]);
     }
 
     /**
@@ -185,6 +237,186 @@ class AuthController extends Controller
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]
+        );
+
+        return response()->json([
+            'message' => 'Login berhasil.',
+            'data' => [
+                'user' => new UserResource($user),
+            ],
+        ], 200);
+    }
+
+    /**
+     * Login dengan akun SSO kampus.
+     *
+     * Backend memanggil endpoint SSO kampus dengan header X-API-Key,
+     * lalu mencocokkan akun kampus dengan user lokal berdasarkan email/nip.
+     */
+    #[OA\Post(
+        path: '/api/auth/sso-login',
+        operationId: 'ssoLogin',
+        summary: 'Login SSO Kampus',
+        description: "Login menggunakan akun SSO kampus. Backend meneruskan `username` dan `password` ke endpoint SSO kampus dengan header `X-API-Key` (nilai tidak pernah diekspos ke klien). Jika SSO sukses, user lokal dicari berdasarkan email (atau NIP). Jika `CAMPUS_SSO_AUTO_CREATE=false`, akun kampus harus sudah terdaftar di aplikasi. Throttle 10 request/menit dan lockout setelah 5 percobaan gagal.",
+        tags: ['Authentication'],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(ref: '#/components/schemas/SsoLoginRequest')
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Login SSO berhasil',
+                content: new OA\JsonContent(ref: '#/components/schemas/LoginResponse')
+            ),
+            new OA\Response(
+                response: 403,
+                description: 'Akun SSO valid tetapi belum terdaftar di aplikasi',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string', example: 'Akun SSO Anda belum terdaftar di sistem. Hubungi Manager untuk mendaftarkan akun.'),
+                    ]
+                )
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'Kredensial SSO salah atau field tidak valid',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string', example: 'Username atau password SSO salah.'),
+                        new OA\Property(
+                            property: 'errors',
+                            type: 'object',
+                            properties: [
+                                new OA\Property(property: 'username', type: 'array', items: new OA\Items(type: 'string'), example: ['Username atau password SSO salah.']),
+                            ]
+                        ),
+                        new OA\Property(property: 'remaining_attempts', type: 'integer', description: 'Sisa percobaan login sebelum akun dikunci', example: 4),
+                    ]
+                )
+            ),
+            new OA\Response(response: 429, description: 'Terlalu banyak percobaan login (lockout sementara)'),
+            new OA\Response(
+                response: 502,
+                description: 'Respons SSO kampus tidak valid / tidak berisi data akun',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')
+            ),
+            new OA\Response(
+                response: 503,
+                description: 'SSO kampus belum dikonfigurasi atau tidak dapat dihubungi',
+                content: new OA\JsonContent(ref: '#/components/schemas/ErrorResponse')
+            ),
+        ]
+    )]
+    public function ssoLogin(SsoLoginRequest $request): JsonResponse
+    {
+        $username = (string) $request->input('username');
+        $loginAttemptService = app(LoginAttemptService::class);
+
+        $result = app(CampusSsoService::class)->authenticate(
+            $username,
+            (string) $request->input('password')
+        );
+
+        if (! $result['success']) {
+            $code = $result['code'] ?? 'upstream';
+
+            if ($code === 'invalid_credentials') {
+                $loginAttemptService->recordFailedAttempt($username, $request);
+                $remaining = $loginAttemptService->getRemainingAttempts($username);
+
+                AuditLog::log(
+                    action: AuditAction::LOGIN->value,
+                    description: "Login SSO gagal untuk akun: {$username}.",
+                    metadata: [
+                        'username' => $username,
+                        'ip_address' => $request->ip(),
+                        'user_agent' => $request->userAgent(),
+                        'remaining_attempts' => $remaining,
+                        'method' => 'sso',
+                    ]
+                );
+
+                return response()->json([
+                    'message' => 'Username atau password SSO salah.',
+                    'errors' => [
+                        'username' => [
+                            'Username atau password SSO salah.',
+                        ],
+                    ],
+                    'remaining_attempts' => $remaining,
+                ], 422);
+            }
+
+            $status = match ($code) {
+                'missing_identity' => 502,
+                default => 503,
+            };
+
+            return response()->json([
+                'message' => $result['message'] ?? 'Login SSO kampus gagal. Coba lagi beberapa saat.',
+            ], $status);
+        }
+
+        $ssoUser = $result['user'];
+
+        $user = User::whereRaw('LOWER(email) = ?', [$ssoUser['email']])->first();
+
+        if (! $user && ! empty($ssoUser['nip'])) {
+            $user = User::where('nip', $ssoUser['nip'])->first();
+        }
+
+        if (! $user) {
+            if (! config('services.campus_sso.auto_create', false)) {
+                AuditLog::log(
+                    action: AuditAction::LOGIN->value,
+                    description: "Login SSO ditolak: akun {$ssoUser['email']} belum terdaftar.",
+                    metadata: [
+                        'email' => $ssoUser['email'],
+                        'ip_address' => $request->ip(),
+                        'user_agent' => $request->userAgent(),
+                        'method' => 'sso',
+                    ]
+                );
+
+                return response()->json([
+                    'message' => 'Akun SSO Anda belum terdaftar di sistem. Hubungi Manager untuk mendaftarkan akun.',
+                ], 403);
+            }
+
+            $role = UserRole::tryFrom((string) config('services.campus_sso.default_role', 'uploader'))
+                ?? UserRole::UPLOADER;
+
+            $user = User::create([
+                'name' => $ssoUser['name'] ?? $ssoUser['email'],
+                'email' => $ssoUser['email'],
+                'nip' => $ssoUser['nip'] ?? null,
+                'password' => Str::random(64),
+                'role' => $role,
+            ]);
+        }
+
+        $loginAttemptService->clearAttempts($username);
+
+        Auth::login($user);
+
+        // Regenerate session to prevent session fixation attacks
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
+
+        AuditLog::log(
+            action: AuditAction::LOGIN->value,
+            description: "User {$user->name} berhasil login via SSO kampus.",
+            metadata: [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'role' => $user->role->value,
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'method' => 'sso',
+            ],
+            userId: $user->id
         );
 
         return response()->json([

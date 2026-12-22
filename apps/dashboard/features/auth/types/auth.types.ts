@@ -5,6 +5,11 @@ export interface LoginCredentials {
 
 export type LoginRequest = LoginCredentials;
 
+export interface SsoLoginCredentials {
+  username: string;
+  password: string;
+}
+
 export interface LoginResponse {
   message?: string;
   data?: {

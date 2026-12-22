@@ -1,14 +1,28 @@
-import { http } from "@/shared/lib/http";
-import { AuthUser, LoginCredentials, LoginResponse } from "../types/auth.types";
+import { ensureCsrfToken, http, setCsrfToken } from "@/shared/lib/http";
+import {
+  AuthUser,
+  LoginCredentials,
+  LoginResponse,
+  SsoLoginCredentials,
+} from "../types/auth.types";
 
 export const authService = {
   async csrfCookie(): Promise<void> {
-    await http.get("/sanctum/csrf-cookie");
+    await ensureCsrfToken(true);
   },
 
   async login(credentials: LoginCredentials): Promise<LoginResponse> {
     await this.csrfCookie();
     const res = await http.post<LoginResponse>("/api/auth/login", credentials);
+    return res.data;
+  },
+
+  async ssoLogin(credentials: SsoLoginCredentials): Promise<LoginResponse> {
+    await this.csrfCookie();
+    const res = await http.post<LoginResponse>(
+      "/api/auth/sso-login",
+      credentials,
+    );
     return res.data;
   },
 
@@ -18,6 +32,8 @@ export const authService = {
       return res.data;
     } catch {
       return { message: "Logged out" };
+    } finally {
+      setCsrfToken(null);
     }
   },
 

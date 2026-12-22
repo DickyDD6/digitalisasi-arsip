@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { InternalAxiosRequestConfig } from "axios";
 
 // In local development the dashboard can be opened via `localhost` OR
 // `127.0.0.1`. Cookies (such as the XSRF token read by the request interceptor)
@@ -23,6 +23,51 @@ export const http = axios.create({
     "X-Requested-With": "XMLHttpRequest",
   },
 });
+
+let csrfToken: string | null = null;
+let csrfTokenPromise: Promise<string | null> | null = null;
+
+type RetryableRequestConfig = InternalAxiosRequestConfig & {
+  _csrfRetry?: boolean;
+};
+
+export const setCsrfToken = (token: string | null) => {
+  csrfToken = token;
+};
+
+async function ensureCsrfToken(force = false): Promise<string | null> {
+  if (!force && csrfToken) {
+    return csrfToken;
+  }
+
+  if (!force && csrfTokenPromise) {
+    return csrfTokenPromise;
+  }
+
+  csrfTokenPromise = (async () => {
+    try {
+      const response = await http.get<{ csrf_token?: string }>(
+        "/api/auth/csrf-token",
+      );
+      const token = response.data?.csrf_token ?? null;
+      if (token) {
+        csrfToken = token;
+      }
+      return token;
+    } catch (error) {
+      if (process.env.NODE_ENV !== "production") {
+        console.error("CSRF token error:", error);
+      }
+      return null;
+    } finally {
+      csrfTokenPromise = null;
+    }
+  })();
+
+  return csrfTokenPromise;
+}
+
+export { ensureCsrfToken };
 
 /**
  * Bangun URL absolut ke backend API. Dipakai untuk tautan/unduhan yang tidak
@@ -56,12 +101,27 @@ http.interceptors.request.use(async (config) => {
       }
     }
   } else {
-    const xsrfToken = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("XSRF-TOKEN="))
-      ?.split("=")[1];
-    if (xsrfToken) {
-      config.headers["X-XSRF-TOKEN"] = decodeURIComponent(xsrfToken);
+    const method = (config.method ?? "get").toLowerCase();
+    const isWrite = !["get", "head", "options"].includes(method);
+    const isTokenRequest = config.url?.includes("/api/auth/csrf-token");
+
+    delete config.headers["X-CSRF-TOKEN"];
+    delete config.headers["X-XSRF-TOKEN"];
+
+    if (isWrite && !csrfToken && !isTokenRequest) {
+      await ensureCsrfToken();
+    }
+
+    if (csrfToken) {
+      config.headers["X-CSRF-TOKEN"] = csrfToken;
+    } else {
+      const xsrfToken = document.cookie
+        .split("; ")
+        .find((row) => row.startsWith("XSRF-TOKEN="))
+        ?.split("=")[1];
+      if (xsrfToken) {
+        config.headers["X-XSRF-TOKEN"] = decodeURIComponent(xsrfToken);
+      }
     }
   }
   return config;
@@ -70,7 +130,35 @@ http.interceptors.request.use(async (config) => {
 http.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401 && typeof window !== "undefined") {
+    const status = error?.response?.status;
+    const originalConfig = error?.config as RetryableRequestConfig | undefined;
+    const isTokenRequest = originalConfig?.url?.includes(
+      "/api/auth/csrf-token",
+    );
+
+    if (
+      status === 419 &&
+      typeof window !== "undefined" &&
+      originalConfig &&
+      !originalConfig._csrfRetry &&
+      !isTokenRequest
+    ) {
+      originalConfig._csrfRetry = true;
+      setCsrfToken(null);
+
+      return ensureCsrfToken().then((token) => {
+        if (!token) {
+          return Promise.reject(error);
+        }
+        return http(originalConfig);
+      });
+    }
+
+    if (status === 419) {
+      setCsrfToken(null);
+    }
+
+    if (status === 401 && typeof window !== "undefined") {
       if (window.location.pathname !== "/login") {
         window.location.href = "/login";
       }

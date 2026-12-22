@@ -19,24 +19,26 @@ class ThrottleLoginAttempts
     public function handle(Request $request, Closure $next): Response
     {
         $email = $request->input('email');
+        $identifier = $email ?: $request->input('username');
 
-        if (!$email) {
+        if (!$identifier) {
             return $next($request);
         }
 
+        $errorKey = $email ? 'email' : 'username';
         $loginAttemptService = app(LoginAttemptService::class);
 
-        if ($loginAttemptService->isLocked($email)) {
-            $expiry = $loginAttemptService->getLockoutExpiry($email);
-            $seconds = $loginAttemptService->getSecondsUntilUnlock($email);
+        if ($loginAttemptService->isLocked($identifier)) {
+            $expiry = $loginAttemptService->getLockoutExpiry($identifier);
+            $seconds = $loginAttemptService->getSecondsUntilUnlock($identifier);
             $minutes = ceil($seconds / 60);
 
             // Log account lockout for security monitoring
             AuditLog::log(
                 action: AuditAction::LOGIN->value,
-                description: "Akun {$email} dikunci sementara karena terlalu banyak percobaan login.",
+                description: "Akun {$identifier} dikunci sementara karena terlalu banyak percobaan login.",
                 metadata: [
-                    'email' => $email,
+                    'email' => $identifier,
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
                     'locked_until' => $expiry->toIso8601String(),
@@ -47,7 +49,7 @@ class ThrottleLoginAttempts
             return response()->json([
                 'message' => 'Terlalu banyak percobaan login. Akun dikunci sementara.',
                 'errors' => [
-                    'email' => [
+                    $errorKey => [
                         sprintf(
                             'Akun Anda dikunci hingga %s. Silakan coba lagi setelah %d menit.',
                             $expiry->format('Y-m-d H:i:s'),
