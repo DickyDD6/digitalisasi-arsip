@@ -16,5 +16,13 @@
   "packageManager": "pnpm@10.29.3",
   "engines": {
     "node": ">=22"
+  },
+  "pnpm": {
+    "overrides": {
+      "@babel/core": "7.29.21",
+      "browserslist": "4.29.6",
+      "baseline-browser-mapping": "2.11.45",
+      "semver@6.3.1": "6.3.2"
+    }
   }
 }
