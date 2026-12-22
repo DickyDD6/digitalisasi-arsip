@@ -32,6 +32,10 @@ class DocumentService
      */
     public function uploadDocument(array $data, UploadedFile $file, int $userId): Document
     {
+        // Reject a file name that is already used by an active document.
+        $fileName = $file->getClientOriginalName();
+        $this->assertFileNameIsAvailable($fileName);
+
         // Generate duplicate key
         $duplicateKey = Document::generateDuplicateKey($data);
 
@@ -46,7 +50,7 @@ class DocumentService
                 'document_type' => $data['document_type'],
                 'duplicate_key' => $duplicateKey,
                 'file_path' => $filePath,
-                'file_name' => $file->getClientOriginalName(),
+                'file_name' => $fileName,
                 'file_size' => $file->getSize(),
                 'prodi' => $data['prodi'],
                 'tahun_ajaran' => $data['tahun_ajaran'] ?? null,
@@ -89,6 +93,25 @@ class DocumentService
             }
 
             throw $e;
+        }
+    }
+
+    /**
+     * Ensure no active document already uses the same file name
+     * (case-insensitive and trimmed).
+     *
+     * @throws ConflictHttpException
+     */
+    protected function assertFileNameIsAvailable(string $fileName): void
+    {
+        $exists = Document::query()
+            ->whereRaw('LOWER(TRIM(file_name)) = ?', [mb_strtolower(trim($fileName))])
+            ->exists();
+
+        if ($exists) {
+            throw new ConflictHttpException(
+                "Dokumen dengan nama file '{$fileName}' sudah ada."
+            );
         }
     }
 
@@ -768,6 +791,15 @@ class DocumentService
         $existing = Document::where('duplicate_key', $originalKey)->first();
         if ($existing) {
             throw new ConflictHttpException('Tidak dapat memulihkan dokumen karena sudah ada dokumen aktif dengan data yang sama.');
+        }
+
+        $existingFileName = Document::query()
+            ->whereRaw('LOWER(TRIM(file_name)) = ?', [mb_strtolower(trim((string) $document->file_name))])
+            ->first();
+        if ($existingFileName) {
+            throw new ConflictHttpException(
+                "Tidak dapat memulihkan dokumen karena sudah ada dokumen aktif dengan nama file '{$document->file_name}'."
+            );
         }
 
         $document->update(['duplicate_key' => $originalKey]);

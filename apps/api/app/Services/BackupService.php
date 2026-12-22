@@ -245,7 +245,10 @@ class BackupService
 
             $backup->update([
                 'status' => Backup::STATUS_FAILED,
-                'error_message' => $e->getMessage(),
+                'error_message' => \App\Support\PublicErrorMessage::forClient(
+                    $e,
+                    'Backup gagal dijalankan. Periksa log server.'
+                ),
                 'finished_at' => now(),
             ]);
 

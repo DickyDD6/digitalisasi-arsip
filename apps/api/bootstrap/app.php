@@ -21,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // StartSession, and EnsureFrontendRequestsAreStateful for API routes.
         // Do NOT add them again via api(prepend:) — that causes double execution.
         $middleware->statefulApi();
+        $middleware->api(replace: [
+            \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class => \App\Http\Middleware\StatefulApi::class,
+        ]);
         // Register custom middleware aliases
         $middleware->alias([
             'throttle.login.attempts' => \App\Http\Middleware\ThrottleLoginAttempts::class,

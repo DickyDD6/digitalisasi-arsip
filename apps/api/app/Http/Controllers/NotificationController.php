@@ -40,8 +40,16 @@ class NotificationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $perPage = min((int) $request->input('per_page', 15), 100);
-        $search = trim((string) $request->input('search', ''));
+
+        $validated = $request->validate([
+            'unread_only' => ['sometimes', 'nullable', 'in:true,false,1,0'],
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $perPage = min((int) ($validated['per_page'] ?? 15), 100);
+        $search = trim((string) ($validated['search'] ?? ''));
 
         $notifications = $this->notificationService->getUserNotifications(
             $user->id,

@@ -44,11 +44,16 @@ class DocumentVerificationController extends Controller
     {
         $this->authorize('viewPending', Document::class);
 
+        $validated = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
         $query = Document::with(['uploader'])
             ->where('status', DocumentStatus::PENDING->value)
             ->orderBy('created_at', 'asc');
 
-        $perPage = min((int) $request->input('per_page', 15), 100);
+        $perPage = min((int) ($validated['per_page'] ?? 15), 100);
         $documents = $query->paginate($perPage);
 
         return response()->json([

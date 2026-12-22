@@ -2,6 +2,39 @@
 
 use Illuminate\Support\Str;
 
+/*
+|--------------------------------------------------------------------------
+| MySQL/MariaDB TLS options
+|--------------------------------------------------------------------------
+|
+| CA, client certificate, dan client key dibaca dari environment. Bila CA
+| diisi, verifikasi sertifikat server aktif secara default. Verifikasi tidak
+| boleh dimatikan hanya agar koneksi berhasil; gunakan CA yang benar.
+| Untuk development tanpa TLS, kosongkan MYSQL_ATTR_SSL_CA.
+*/
+$mysqlSslOptions = [];
+
+if (extension_loaded('pdo_mysql')) {
+    $sslCaAttribute = PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA;
+    $sslCertAttribute = PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CERT : \PDO::MYSQL_ATTR_SSL_CERT;
+    $sslKeyAttribute = PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_KEY : \PDO::MYSQL_ATTR_SSL_KEY;
+    $sslVerifyAttribute = PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT : \PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT;
+
+    $sslCa = env('MYSQL_ATTR_SSL_CA');
+    $sslVerifyDefault = is_string($sslCa) && trim($sslCa) !== '';
+
+    $mysqlSslOptions = array_filter(
+        [
+            $sslCaAttribute => $sslCa,
+            $sslCertAttribute => env('MYSQL_ATTR_SSL_CERT'),
+            $sslKeyAttribute => env('MYSQL_ATTR_SSL_KEY'),
+            $sslVerifyAttribute => filter_var(env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT', $sslVerifyDefault), FILTER_VALIDATE_BOOLEAN),
+        ],
+        static fn ($value, $key): bool => $key === $sslVerifyAttribute || ($value !== null && $value !== ''),
+        ARRAY_FILTER_USE_BOTH
+    );
+}
+
 return [
 
     /*
@@ -58,9 +91,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlSslOptions,
         ],
 
         'mariadb' => [
@@ -78,9 +109,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlSslOptions,
         ],
 
         'pgsql' => [

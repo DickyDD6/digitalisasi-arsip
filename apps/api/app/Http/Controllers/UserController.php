@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserRole;
 use App\Http\Requests\BulkActionRequest;
 use App\Http\Requests\CreateUserRequest;
 use App\Http\Requests\UpdateUserRequest;
@@ -11,6 +12,7 @@ use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use OpenApi\Attributes as OA;
 
 class UserController extends Controller
@@ -48,8 +50,15 @@ class UserController extends Controller
     {
         $this->authorize('viewAny', User::class);
 
-        $perPage = min((int) $request->input('per_page', 15), 100);
-        $users = $this->userService->listUsers($request->all(), $perPage);
+        $validated = $request->validate([
+            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'role' => ['sometimes', 'nullable', Rule::enum(UserRole::class)],
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $perPage = min((int) ($validated['per_page'] ?? 15), 100);
+        $users = $this->userService->listUsers($validated, $perPage);
 
         return response()->json([
             'message' => 'Daftar pengguna berhasil diambil.',

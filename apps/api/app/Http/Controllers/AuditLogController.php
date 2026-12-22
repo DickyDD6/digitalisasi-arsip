@@ -6,6 +6,7 @@ use App\Http\Resources\AuditLogResource;
 use App\Enums\AuditAction;
 use App\Enums\ModelType;
 use App\Models\AuditLog;
+use App\Support\CsvSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,39 +49,50 @@ class AuditLogController extends Controller
     {
         $this->authorize('viewAny', AuditLog::class);
 
+        $validated = $request->validate([
+            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'user_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'model_type' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'start_date' => ['sometimes', 'nullable', 'date'],
+            'end_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:start_date'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
         $query = AuditLog::with('user');
 
         // Filter by action
-        if ($request->has('action')) {
-            $query->where('action', $request->input('action'));
+        if (! empty($validated['action'])) {
+            $query->where('action', $validated['action']);
         }
 
         // Filter by user
-        if ($request->has('user_id')) {
-            $query->where('user_id', $request->input('user_id'));
+        if (! empty($validated['user_id'])) {
+            $query->where('user_id', $validated['user_id']);
         }
 
         // Filter by model type
-        if ($request->has('model_type')) {
-            $query->where('model_type', $request->input('model_type'));
+        if (! empty($validated['model_type'])) {
+            $query->where('model_type', $validated['model_type']);
         }
 
         // Filter by date range
-        if ($request->has('start_date') && $request->has('end_date')) {
+        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
             $query->whereBetween('created_at', [
-                $request->input('start_date'),
-                $request->input('end_date')
+                $validated['start_date'],
+                $validated['end_date'],
             ]);
         }
 
         // Search by description
-        if ($request->has('search')) {
-            $search = addcslashes($request->input('search'), '%_\\');
+        if (! empty($validated['search'])) {
+            $search = addcslashes((string) $validated['search'], '%_\\');
             $query->where('description', 'like', "%{$search}%");
         }
 
         // Pagination
-        $perPage = min((int) $request->input('per_page', 20), 100);
+        $perPage = min((int) ($validated['per_page'] ?? 20), 100);
         $logs = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return response()->json([
@@ -122,9 +134,14 @@ class AuditLogController extends Controller
     {
         $this->authorize('viewAny', AuditLog::class);
 
+        $validated = $request->validate([
+            'start_date' => ['sometimes', 'nullable', 'date'],
+            'end_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+
         // Get date range (default: last 30 days)
-        $startDate = $request->input('start_date', now()->subDays(30));
-        $endDate = $request->input('end_date', now());
+        $startDate = $validated['start_date'] ?? now()->subDays(30);
+        $endDate = $validated['end_date'] ?? now();
 
         $stats = [
             'total_activities' => AuditLog::whereBetween('created_at', [$startDate, $endDate])->count(),
@@ -193,18 +210,26 @@ class AuditLogController extends Controller
     {
         $this->authorize('viewAny', AuditLog::class);
 
-        $startDate = $request->input('start_date', now()->subDays(30));
-        $endDate = $request->input('end_date', now());
+        $validated = $request->validate([
+            'format' => ['sometimes', 'nullable', 'in:csv'],
+            'action' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'user_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'start_date' => ['sometimes', 'nullable', 'date'],
+            'end_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+
+        $startDate = $validated['start_date'] ?? now()->subDays(30);
+        $endDate = $validated['end_date'] ?? now();
 
         $query = AuditLog::with('user')
             ->whereBetween('created_at', [$startDate, $endDate]);
 
         // Apply filters if present
-        if ($request->has('action')) {
-            $query->where('action', $request->input('action'));
+        if (! empty($validated['action'])) {
+            $query->where('action', $validated['action']);
         }
-        if ($request->has('user_id')) {
-            $query->where('user_id', $request->input('user_id'));
+        if (! empty($validated['user_id'])) {
+            $query->where('user_id', $validated['user_id']);
         }
 
         $headers = [
@@ -229,7 +254,7 @@ class AuditLogController extends Controller
                     $index++;
                     $actionEnum = AuditAction::tryFrom($log->action);
 
-                    fputcsv($file, [
+                    fputcsv($file, CsvSanitizer::row([
                         $index,
                         $log->user?->name ?? 'System',
                         $log->user?->role?->value ?? 'System',
@@ -238,8 +263,8 @@ class AuditLogController extends Controller
                         $log->metadata['file_name'] ?? '-',
                         $log->created_at->format('H.i'),
                         $log->created_at->format('d/m/Y'),
-                        $log->description
-                    ]);
+                        $log->description,
+                    ]));
                 }
             });
 

@@ -79,6 +79,20 @@ class SecurityHardeningTest extends TestCase
         ])->assertStatus(429);
     }
 
+    public function test_csrf_token_endpoint_is_rate_limited(): void
+    {
+        $headers = [
+            'Origin' => 'http://localhost:3000',
+            'Referer' => 'http://localhost:3000/',
+        ];
+
+        for ($i = 0; $i < 30; $i++) {
+            $this->getJson('/api/auth/csrf-token', $headers)->assertStatus(200);
+        }
+
+        $this->getJson('/api/auth/csrf-token', $headers)->assertStatus(429);
+    }
+
     public function test_upload_authorization_runs_before_validation(): void
     {
         $sbap = User::factory()->create(['role' => UserRole::SBAP]);

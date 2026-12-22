@@ -44,13 +44,13 @@ class DocumentDownloadTest extends TestCase
         ]);
 
         // Create fake file
-        Storage::disk('r2')->put($document->file_path, 'PDF content here');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 PDF content here');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
         $response->assertStatus(200);
         $response->assertHeader('content-type', 'application/pdf');
-        $this->assertEquals('PDF content here', $response->streamedContent());
+        $this->assertEquals('%PDF-1.4 PDF content here', $response->streamedContent());
     }
 
     public function test_sbap_can_download_verified_document()
@@ -62,7 +62,7 @@ class DocumentDownloadTest extends TestCase
             'file_name' => 'verified_doc.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Verified PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Verified PDF content');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -78,7 +78,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/pending.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF content');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -93,7 +93,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/rejected.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Rejected PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Rejected PDF content');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -108,7 +108,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/doc.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 PDF content');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -124,7 +124,7 @@ class DocumentDownloadTest extends TestCase
             'uploaded_by' => $this->uploader->id,
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -141,7 +141,7 @@ class DocumentDownloadTest extends TestCase
             'uploaded_by' => $otherUploader->id,
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -156,7 +156,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/doc.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 PDF content');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -171,7 +171,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/pending.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -186,7 +186,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/rejected.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Rejected PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Rejected PDF');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -217,7 +217,7 @@ class DocumentDownloadTest extends TestCase
             'file_name' => 'my_document.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 PDF content');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -234,7 +234,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/pending.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -249,7 +249,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/rejected.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Rejected PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Rejected PDF');
 
         $response = $this->get("/api/documents/{$document->id}/download");
 
@@ -266,7 +266,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/verified.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Verified PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Verified PDF content');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(401);
@@ -281,13 +281,13 @@ class DocumentDownloadTest extends TestCase
             'file_name' => 'test_document.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'PDF content here');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 PDF content here');
 
         $response = $this->get("/api/documents/{$document->id}/view");
 
         $response->assertStatus(200);
         $response->assertHeader('content-type', 'application/pdf');
-        $this->assertEquals('PDF content here', $response->streamedContent());
+        $this->assertEquals('%PDF-1.4 PDF content here', $response->streamedContent());
     }
 
     public function test_manager_can_view_pending_document()
@@ -298,7 +298,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/pending.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(200);
@@ -312,7 +312,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/rejected.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Rejected PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Rejected PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(200);
@@ -326,7 +326,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/verified.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Verified PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Verified PDF content');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(200);
@@ -340,7 +340,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/pending.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(403);
@@ -354,7 +354,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/rejected.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Rejected PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Rejected PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(403);
@@ -369,7 +369,7 @@ class DocumentDownloadTest extends TestCase
             'uploaded_by' => $this->uploader->id,
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(200);
@@ -385,7 +385,7 @@ class DocumentDownloadTest extends TestCase
             'uploaded_by' => $otherUploader->id,
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(403);
@@ -399,7 +399,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/pending.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Pending PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Pending PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(200);
@@ -413,7 +413,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/rejected.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Rejected PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Rejected PDF');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(403);
@@ -427,7 +427,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/deleted.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'Deleted PDF');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 Deleted PDF');
         $document->delete();
 
         $this->get("/api/documents/{$document->id}/view")
@@ -457,7 +457,7 @@ class DocumentDownloadTest extends TestCase
             'file_name' => 'my_document.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 PDF content');
 
         $response = $this->get("/api/documents/{$document->id}/view");
 
@@ -477,7 +477,7 @@ class DocumentDownloadTest extends TestCase
             'file_path' => 'archives/audited.pdf',
         ]);
 
-        Storage::disk('r2')->put($document->file_path, 'PDF content');
+        Storage::disk('r2')->put($document->file_path, '%PDF-1.4 PDF content');
 
         $this->get("/api/documents/{$document->id}/view")
             ->assertStatus(200);

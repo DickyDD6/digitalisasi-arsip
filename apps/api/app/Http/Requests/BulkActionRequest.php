@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
             type: 'array',
             items: new OA\Items(type: 'integer'),
             example: [1, 2, 3],
-            description: 'Array of resource IDs'
+            description: 'Array of resource IDs (1-50 item, unik)'
         ),
     ]
 )]
@@ -33,11 +33,13 @@ class BulkActionRequest extends FormRequest
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
+    public const MAX_IDS = 50;
+
     public function rules(): array
     {
         return [
-            'ids' => ['required', 'array'],
-            'ids.*' => ['integer'],
+            'ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_IDS],
+            'ids.*' => ['required', 'integer', 'distinct', 'min:1'],
         ];
     }
 
@@ -51,7 +53,12 @@ class BulkActionRequest extends FormRequest
         return [
             'ids.required' => 'Daftar ID harus diisi.',
             'ids.array' => 'Daftar ID harus berupa array.',
+            'ids.min' => 'Daftar ID minimal berisi 1 item.',
+            'ids.max' => 'Daftar ID maksimal berisi '.self::MAX_IDS.' item.',
+            'ids.*.required' => 'Setiap ID wajib diisi.',
             'ids.*.integer' => 'Setiap ID harus berupa angka.',
+            'ids.*.distinct' => 'Daftar ID tidak boleh berisi duplikat.',
+            'ids.*.min' => 'Setiap ID harus berupa angka positif.',
         ];
     }
 }

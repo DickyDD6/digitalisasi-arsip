@@ -21,7 +21,8 @@ class DocumentPolicy
      * Determine whether the user can view the document.
      *
      * SBAP can only view metadata of VERIFIED documents (Fase-1 business decision).
-     * Manager/QC/Uploader keep prior behavior.
+     * Uploader can only view metadata of their own documents.
+     * Manager/QC keep prior behavior.
      */
     public function view(User $user, Document $document): bool
     {
@@ -30,7 +31,12 @@ class DocumentPolicy
             return $document->status === DocumentStatus::VERIFIED;
         }
 
-        // All other authenticated roles can view documents
+        // Uploader: only their own documents
+        if ($user->hasRole('uploader')) {
+            return $document->uploaded_by === $user->id;
+        }
+
+        // Manager and QC can view all documents
         return true;
     }
 

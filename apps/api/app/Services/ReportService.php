@@ -9,6 +9,7 @@ use App\Exports\ReportExport;
 use App\Models\AuditLog;
 use App\Models\Document;
 use App\Models\User;
+use App\Support\CsvSanitizer;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -263,7 +264,7 @@ class ReportService
 
                 continue;
             }
-            fputcsv($stream, $row, ';');
+            fputcsv($stream, CsvSanitizer::row($row), ';');
         }
         rewind($stream);
 

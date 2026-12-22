@@ -53,7 +53,26 @@ class DocumentController extends Controller
     {
         $this->authorize('viewAny', Document::class);
 
-        $perPage = min((int) $request->input('per_page', 15), 100);
+        $validated = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'document_type' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'status' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'prodi' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'tahun_ajaran' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'tahun_akademik' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'mata_kuliah' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'tahun_lulus' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'npm' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'nim' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'date_from' => ['sometimes', 'nullable', 'date'],
+            'date_to' => ['sometimes', 'nullable', 'date', 'after_or_equal:date_from'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'sort_by' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'sort_direction' => ['sometimes', 'nullable', 'string', 'max:10'],
+        ]);
+
+        $perPage = min((int) ($validated['per_page'] ?? 15), 100);
 
         // Uploader only sees their own documents (API Contract requirement)
         // SBAP only sees metadata of verified documents (Fase-1 decision)
@@ -61,7 +80,7 @@ class DocumentController extends Controller
         $uploaderId = $user->hasRole('uploader') ? $user->id : null;
         $sbapForcedStatus = $user->hasRole('sbap') ? DocumentStatus::VERIFIED->value : null;
 
-        $documents = $this->documentService->listDocuments($request->all(), $perPage, $uploaderId, $sbapForcedStatus);
+        $documents = $this->documentService->listDocuments($validated, $perPage, $uploaderId, $sbapForcedStatus);
 
         return response()->json([
             'message' => 'Daftar dokumen berhasil diambil.',
@@ -143,7 +162,7 @@ class DocumentController extends Controller
         path: '/api/documents/{id}',
         operationId: 'getDocument',
         summary: 'Get Document Detail',
-        description: 'Mengambil detail dokumen berdasarkan ID.\n\n**Catatan role:** SBAP hanya dapat melihat detail dokumen berstatus `terverifikasi` (403 untuk status lain).',
+        description: 'Mengambil detail dokumen berdasarkan ID.\n\n**Catatan role:** Uploader hanya dapat melihat detail dokumen miliknya sendiri. SBAP hanya dapat melihat detail dokumen berstatus `terverifikasi`. Role lain mendapat 403.',
         security: [['cookieAuth' => []]],
         tags: ['Documents'],
         parameters: [
@@ -344,8 +363,15 @@ class DocumentController extends Controller
     {
         $this->authorize('viewTrashed', Document::class);
 
-        $perPage = min((int) $request->input('per_page', 15), 100);
-        $documents = $this->documentService->getTrashedDocuments($request->all(), $perPage);
+        $validated = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'document_type' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $perPage = min((int) ($validated['per_page'] ?? 15), 100);
+        $documents = $this->documentService->getTrashedDocuments($validated, $perPage);
 
         return response()->json([
             'message' => 'Daftar dokumen terhapus berhasil diambil.',

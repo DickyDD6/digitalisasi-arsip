@@ -82,11 +82,12 @@ class ReportController extends Controller
             return $response;
 
         } catch (\Exception $e) {
-            // Log the full error for debugging, but don't expose internals to client
+            // Catat error untuk operator tanpa stack trace dan data sensitif.
+            // Redaksi context dijalankan oleh App\Logging\RedactSensitiveData.
             Log::error('Report generation failed', [
                 'params' => $request->only(['period_start', 'period_end', 'format', 'type']),
+                'exception' => $e::class,
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
@@ -122,8 +123,13 @@ class ReportController extends Controller
     {
         $this->authorize('viewAny', AuditLog::class);
 
-        $start = $request->input('start_date') ? Carbon::parse($request->input('start_date')) : now()->startOfMonth();
-        $end = $request->input('end_date') ? Carbon::parse($request->input('end_date')) : now();
+        $validated = $request->validate([
+            'start_date' => ['sometimes', 'nullable', 'date'],
+            'end_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+
+        $start = ! empty($validated['start_date']) ? Carbon::parse($validated['start_date']) : now()->startOfMonth();
+        $end = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : now();
 
         // Real statistics from database
         $stats = [
@@ -171,10 +177,17 @@ class ReportController extends Controller
     {
         $this->authorize('viewAny', AuditLog::class);
 
-        $start = $request->input('start_date') ? Carbon::parse($request->input('start_date')) : now()->startOfYear();
-        $end = $request->input('end_date') ? Carbon::parse($request->input('end_date')) : now();
-        $perPage = (int) $request->input('per_page', 10);
-        $page = (int) $request->input('page', 1);
+        $validated = $request->validate([
+            'start_date' => ['sometimes', 'nullable', 'date'],
+            'end_date' => ['sometimes', 'nullable', 'date', 'after_or_equal:start_date'],
+            'per_page' => ['sometimes', 'integer', 'min:1'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+
+        $start = ! empty($validated['start_date']) ? Carbon::parse($validated['start_date']) : now()->startOfYear();
+        $end = ! empty($validated['end_date']) ? Carbon::parse($validated['end_date']) : now();
+        $perPage = min((int) ($validated['per_page'] ?? 10), 100);
+        $page = (int) ($validated['page'] ?? 1);
 
         $report = $this->reportService->getQcPerformanceReport($start, $end, $perPage, $page);
 

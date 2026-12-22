@@ -140,16 +140,21 @@ class BackupVerificationService
         } catch (Throwable $e) {
             report($e);
 
+            $safeError = \App\Support\PublicErrorMessage::forClient(
+                $e,
+                'Verifikasi restore gagal saat mengakses database sementara. Periksa izin database atau log server.'
+            );
+
             $verification = $this->record(
                 $backup,
                 false,
-                $e->getMessage(),
+                $safeError,
                 [],
                 round(microtime(true) - $startedAt, 2),
                 $userId
             );
 
-            return ['verification' => $verification, 'passed' => false, 'error' => $e->getMessage(), 'result' => null];
+            return ['verification' => $verification, 'passed' => false, 'error' => $safeError, 'result' => null];
         }
     }
 

@@ -67,6 +67,10 @@ class BulkOperationsTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertHeader('content-type', 'application/zip');
+
+        $content = $response->streamedContent();
+        $this->assertNotFalse($content);
+        $this->assertStringStartsWith('PK', $content);
     }
 
     public function test_manager_can_delete_multiple_users(): void

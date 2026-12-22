@@ -33,10 +33,14 @@ class SystemSettingController extends Controller
     )]
     public function index(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'group' => ['sometimes', 'nullable', 'string', 'max:50'],
+        ]);
+
         $query = SystemSetting::query();
 
-        if ($request->has('group')) {
-            $query->where('group_name', $request->input('group'));
+        if (! empty($validated['group'])) {
+            $query->where('group_name', $validated['group']);
         }
 
         $settings = $query->get();

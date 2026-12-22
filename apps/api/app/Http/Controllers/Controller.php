@@ -47,6 +47,7 @@ DESC,
 #[OA\Tag(name: 'Documents', description: 'Document Management (UC-04, UC-06, UC-07, UC-08, UC-10)')]
 #[OA\Tag(name: 'Audit Logs', description: 'Activity Monitoring (UC-03) - Manager only')]
 #[OA\Tag(name: 'Reports', description: 'Report Generation, QC Performance & Dashboard Statistics (UC-09, UC-16) - Manager only')]
+#[OA\Tag(name: 'Backups', description: 'Backup database, arsip, dan verifikasi restore - Manager only')]
 #[OA\Tag(name: 'Statistics', description: 'Endpoints untuk statistik data')]
 abstract class Controller
 {

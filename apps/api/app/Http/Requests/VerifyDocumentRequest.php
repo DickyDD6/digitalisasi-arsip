@@ -29,7 +29,12 @@ class VerifyDocumentRequest extends FormRequest
     {
         return [
             'status' => ['required', Rule::enum(DocumentStatus::class), Rule::in([DocumentStatus::VERIFIED->value, DocumentStatus::REJECTED->value])],
-            'verification_note' => ['nullable', 'string', 'max:500'],
+            'verification_note' => [
+                'nullable',
+                Rule::requiredIf(fn () => $this->input('status') === DocumentStatus::REJECTED->value),
+                'string',
+                'max:500',
+            ],
         ];
     }
 
@@ -43,6 +48,8 @@ class VerifyDocumentRequest extends FormRequest
         return [
             'status.required' => 'Status verifikasi wajib diisi.',
             'status.in' => 'Status harus terverifikasi atau tidak terverifikasi (tidak boleh pending).',
+            'verification_note.required' => 'Alasan penolakan wajib diisi.',
+            'verification_note.string' => 'Alasan penolakan harus berupa teks.',
             'verification_note.max' => 'Catatan verifikasi maksimal 500 karakter.',
         ];
     }

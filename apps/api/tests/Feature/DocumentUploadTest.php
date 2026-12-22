@@ -213,7 +213,7 @@ class DocumentUploadTest extends TestCase
         $this->assertEquals(1, Document::count());
     }
 
-    public function test_same_file_name_can_be_uploaded_when_other_fields_differ()
+    public function test_same_file_name_with_different_metadata_is_rejected()
     {
         $this->actingAs($this->uploader);
 
@@ -227,7 +227,7 @@ class DocumentUploadTest extends TestCase
             'kelas' => 'A',
         ])->assertStatus(201);
 
-        // Same file name, different kelas => different duplicate_key
+        // Same file name, different kelas => rejected by file name check
         $file2 = UploadedFile::fake()->createWithContent('nilai.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
         $response = $this->postJson('/api/documents', [
             'document_type' => 'nilai',
@@ -238,20 +238,17 @@ class DocumentUploadTest extends TestCase
             'kelas' => 'B',
         ]);
 
-        $response->assertStatus(201)
-            ->assertJsonPath('data.file_name', 'nilai.pdf');
+        $response->assertStatus(409)
+            ->assertJsonPath('message', 'Dokumen duplikat terdeteksi.')
+            ->assertJsonPath('errors.duplicate.0', "Dokumen dengan nama file 'nilai.pdf' sudah ada.");
 
-        $documents = Document::orderBy('id')->get();
-        $this->assertCount(2, $documents);
+        $documents = Document::all();
+        $this->assertCount(1, $documents);
         $this->assertEquals('nilai.pdf', $documents[0]->file_name);
-        $this->assertEquals('nilai.pdf', $documents[1]->file_name);
-        $this->assertNotEquals($documents[0]->duplicate_key, $documents[1]->duplicate_key);
-        $this->assertNotEquals($documents[0]->file_path, $documents[1]->file_path);
-        Storage::disk('r2')->assertExists($documents[0]->file_path);
-        Storage::disk('r2')->assertExists($documents[1]->file_path);
+        $this->assertCount(1, Storage::disk('r2')->allFiles());
     }
 
-    public function test_same_file_name_can_be_uploaded_for_different_npm()
+    public function test_same_file_name_check_is_case_insensitive()
     {
         $this->actingAs($this->manager);
 
@@ -264,7 +261,7 @@ class DocumentUploadTest extends TestCase
             'npm' => '11111111',
         ])->assertStatus(201);
 
-        $file2 = UploadedFile::fake()->createWithContent('ijazah.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
+        $file2 = UploadedFile::fake()->createWithContent('IJAZAH.PDF', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
         $response = $this->postJson('/api/documents', [
             'document_type' => 'ijazah',
             'file' => $file2,
@@ -273,9 +270,41 @@ class DocumentUploadTest extends TestCase
             'npm' => '22222222',
         ]);
 
-        $response->assertStatus(201);
+        $response->assertStatus(409)
+            ->assertJsonPath('errors.duplicate.0', "Dokumen dengan nama file 'IJAZAH.PDF' sudah ada.");
 
-        $this->assertCount(2, Document::where('file_name', 'ijazah.pdf')->get());
+        $this->assertCount(1, Document::where('file_name', 'ijazah.pdf')->get());
+    }
+
+    public function test_same_file_name_can_be_uploaded_again_after_document_is_deleted()
+    {
+        $this->actingAs($this->uploader);
+
+        $file1 = UploadedFile::fake()->createWithContent('nilai.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
+        $this->postJson('/api/documents', [
+            'document_type' => 'nilai',
+            'file' => $file1,
+            'prodi' => 'Teknik Informatika',
+            'tahun_ajaran' => '2023/2024',
+            'mata_kuliah' => 'Algoritma',
+            'kelas' => 'A',
+        ])->assertStatus(201);
+
+        $document = Document::firstOrFail();
+        $document->delete();
+
+        $file2 = UploadedFile::fake()->createWithContent('nilai.pdf', '%PDF-1.4' . str_repeat(' ', 1024 * 1024));
+        $response = $this->postJson('/api/documents', [
+            'document_type' => 'nilai',
+            'file' => $file2,
+            'prodi' => 'Teknik Informatika',
+            'tahun_ajaran' => '2023/2024',
+            'mata_kuliah' => 'Algoritma',
+            'kelas' => 'B',
+        ]);
+
+        $response->assertStatus(201);
+        $this->assertCount(1, Document::where('file_name', 'nilai.pdf')->get());
     }
 
     /** @test */
