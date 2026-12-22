@@ -264,7 +264,7 @@ Body:
 
 **Expected:** Account locked regardless of IP
 
-**Note:** Use different devices/browsers or Postman Runner to simulate multiple IPs
+**Note:** Use different devices/browsers or Postman Runner to simulate multiple IPs. Endpoint check-email/lockout behavior mengikuti kebijakan di `AuthController` dan `config/login-security.php`; verifikasi ulang bila kebijakan diubah pada batch remediasi berikutnya.
 
 ---
 
@@ -383,11 +383,20 @@ HAVING attempts >= 5;
 
 ## 🚀 Production Deployment Checklist
 
+Dokumen ini adalah panduan pengujian, bukan bukti production sudah siap.
+Autentikasi yang berlaku adalah **session-based Sanctum (cookie + CSRF)**, bukan
+Bearer Token. Lihat `docs/sanctum-integration.md` dan
+`docs/operational-security-guide.md`.
+
 ### Before Deployment:
 
-- [ ] Review rate limiting configuration
-- [ ] Set `SANCTUM_TOKEN_EXPIRATION` for token expiry
-- [ ] Configure `CORS_ALLOWED_ORIGINS` for production domains
+- [ ] Review rate limiting configuration (`config/login-security.php`)
+- [ ] Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`
+- [ ] Set `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE`, `SESSION_DOMAIN`
+- [ ] Configure `CORS_ALLOWED_ORIGINS` dan `SANCTUM_STATEFUL_DOMAINS` untuk domain production
+- [ ] Set `LOG_CHANNEL=stderr`, `LOG_LEVEL=warning` dan verifikasi redaksi log
+- [ ] Siapkan secret store: `R2_*`, `R2_BACKUP_*` terpisah, `BACKUP_ARCHIVE_PASSWORD`
+- [ ] Verifikasi MySQL TLS dan `SHOW GRANTS` user aplikasi
 - [ ] Test all test cases
 - [ ] Run database migrations
 - [ ] Clear config cache: `php artisan config:clear`
@@ -398,7 +407,10 @@ HAVING attempts >= 5;
 - [ ] Monitor audit_logs for suspicious activity
 - [ ] Monitor login_attempts table size
 - [ ] Verify rate limiting works
-- [ ] Test Bearer Token authentication
+- [ ] Verify CSRF protection: request tulis tanpa `X-XSRF-TOKEN` ditolak (419)
+- [ ] Verify session cookie flags (`Secure`, `HttpOnly`, `SameSite`) dan login/logout
+- [ ] Verify backup scheduler berjalan dan baris backup harian `completed`
+- [ ] Verify monitoring/uptime alert dan prosedur insiden
 - [ ] Check all protected endpoints require authentication
 
 ---
@@ -460,7 +472,8 @@ Check `config/login-security.php` configuration.
 
 | Version  | Date       | Changes                                                |
 | -------- | ---------- | ------------------------------------------------------ |
-| **v3.0** | 2026-02-23 | Token-based auth (Bearer Token), stateless API         |
+| **v4.1** (Phase 7) | 2026-12-20 | Dokumentasi diselaraskan dengan session-based Sanctum; checklist production diperbarui |
+| v3.0     | 2026-02-23 | (usang) Pernyataan token-based/stateless tidak berlaku; implementasi aktual memakai session cookie |
 | v2.2     | 2026-01-28 | Rate limiting, account lockout, enhanced audit logging |
 | v2.1     | 2025-12-15 | Enum support, berita_acara_sidang document type        |
 | v2.0     | 2025-11-20 | Sanctum stateful API, optimized responses              |

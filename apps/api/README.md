@@ -62,6 +62,9 @@ Server running at: `http://localhost:8000`
 | [Panduan_Testing_API_Postman.md](Panduan_Testing_API_Postman.md) | Comprehensive API testing guide |
 | [Swagger UI (`/api/documentation`)](http://localhost:8000/api/documentation) | Interactive OpenAPI 3.0 Documentation |
 | [docs/security-testing-guide.md](docs/security-testing-guide.md) | Security features testing guide |
+| [docs/sanctum-integration.md](docs/sanctum-integration.md) | Integrasi frontend (Sanctum session + CSRF) |
+| [docs/operational-security-guide.md](docs/operational-security-guide.md) | Prosedur keamanan operasional dan verifikasi manual |
+| [docs/backup-restore-guide.md](docs/backup-restore-guide.md) | Backup, restore, dan verifikasi scheduler |
 
 ---
 
@@ -75,9 +78,12 @@ API menggunakan **Laravel Sanctum Session-Based Authentication (Stateful)**:
 3. Request berikutnya menyertakan Cookie & Header X-XSRF-TOKEN
 ```
 
+Alternatif login: `POST /api/auth/sso-login` dengan `{ "username", "password" }` akun SSO kampus. Backend memanggil endpoint SSO kampus memakai header `X-API-Key` (env `CAMPUS_SSO_API_KEY`), lalu membuat sesi cookie yang sama.
+
 ### Session Management
 
 - **Login:** Autentikasi kredensial & `session()->regenerate()`
+- **Login SSO:** User lokal dicocokkan lewat email (lalu NIP); `CAMPUS_SSO_AUTO_CREATE=true` membuat user baru dengan role `CAMPUS_SSO_DEFAULT_ROLE`
 - **Logout:** Invalidasi session via `Auth::guard('web')->logout()` & `session()->invalidate()`
 
 ---
@@ -119,7 +125,9 @@ See `config/login-security.php` for all options.
 ### Public Endpoints
 
 - `GET /sanctum/csrf-cookie` - Initialize CSRF protection
+- `GET /api/auth/csrf-token` - CSRF token JSON untuk dashboard cross-origin
 - `POST /api/auth/login` - Login (rate limited)
+- `POST /api/auth/sso-login` - Login SSO kampus (butuh `CAMPUS_SSO_API_KEY`; throttle 10/menit + lockout)
 - `POST /api/auth/check-email` - Check email availability
 
 ### Protected Endpoints (auth:sanctum — Stateful Session required)
@@ -238,7 +246,7 @@ php -d memory_limit=2G artisan test
 
 ### Test Coverage
 
-- **109 Passed Tests (388 Assertions)** across 20 Feature Test files
+- Pest test suite backend (lihat hasil CI/laporan Phase 7; jumlah test dapat berubah)
 - Authentication & authorization
 - Notifications API & automated event triggers
 - System settings & Master data API
@@ -254,6 +262,8 @@ php -d memory_limit=2G artisan test
 
 | Version  | Released   | Features                                                   |
 | -------- | ---------- | ---------------------------------------------------------- |
+| **v4.2** | 2026-12-21 | Login SSO kampus (`POST /api/auth/sso-login`, env `CAMPUS_SSO_*`) |
+| **v4.1** | 2026-12-20 | Remediasi keamanan Phase 7: hardening operasional, logging, MySQL TLS config, dokumentasi session-based |
 | **v4.0** | 2026-07-28 | Master Backend Revision API: Notifications, Settings, Master Data (Prodi & DocumentTypes), QC Performance Report, Automatic Event Triggers |
 | **v3.1** | 2026-07-21 | PHP 8.5.8 compatibility upgrade & Composer dependency update |
 | **v3.0** | 2026-07-18 | Session-based Sanctum authentication (Stateful SPA auth)   |
@@ -289,24 +299,47 @@ php -d memory_limit=2G artisan test
 
 ## 📝 Environment Variables
 
-### Required (.env)
+Daftar lengkap ada di `.env.example`. File itu adalah template lokal, **bukan**
+konfigurasi production. Nilai production diisi lewat secret store/dashboard Render.
+
+### Required (contoh production)
 
 ```env
 APP_NAME="Digitalisasi Arsip API"
 APP_ENV=production
-APP_KEY=<generated>
+APP_KEY=<generated di secret store>
 APP_DEBUG=false
-APP_URL=
+APP_URL=https://api.example.com
+
+LOG_CHANNEL=stderr
+LOG_LEVEL=warning
 
 DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
+DB_HOST=<host-database>
+DB_PORT=3306
 DB_DATABASE=digitalisasi_arsip
-DB_USERNAME=root
-DB_PASSWORD=
+DB_USERNAME=<user-aplikasi-least-privilege>
+DB_PASSWORD=<secret>
+# MYSQL_ATTR_SSL_CA=<path-ca> ; MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true
 
-SANCTUM_TOKEN_EXPIRATION=1440
+SESSION_DRIVER=database
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=none
+SESSION_DOMAIN=.example.com
+SANCTUM_STATEFUL_DOMAINS=dashboard.example.com
+CORS_ALLOWED_ORIGINS=https://dashboard.example.com
 
-CORS_ALLOWED_ORIGINS=https://app.yourdomain.com
+FILESYSTEM_DISK=r2
+R2_ACCESS_KEY_ID=<secret>
+R2_SECRET_ACCESS_KEY=<secret>
+R2_BUCKET=<bucket-dokumen>
+R2_ENDPOINT=<endpoint-r2>
+R2_REGION=auto
+R2_BACKUP_BUCKET=<bucket-backup-terpisah>
+R2_BACKUP_ENDPOINT=<endpoint-r2>
+R2_BACKUP_ACCESS_KEY_ID=<secret-terpisah>
+R2_BACKUP_SECRET_ACCESS_KEY=<secret-terpisah>
+BACKUP_ARCHIVE_PASSWORD=<secret>
 ```
 
 ### Optional (Rate Limiting)
@@ -319,16 +352,37 @@ LOGIN_LOCKOUT_DEFAULT_MINUTES=1
 LOGIN_CLEANUP_AFTER_MINUTES=10
 ```
 
+### SSO Kampus (`CAMPUS_SSO_*`)
+
+Login SSO aktif bila `CAMPUS_SSO_API_KEY` diisi. Variabel lain opsional dan memakai default:
+
+```env
+CAMPUS_SSO_URL=https://unpas.dev/api/sso/login
+CAMPUS_SSO_API_KEY=<secret-dari-kampus>
+CAMPUS_SSO_TIMEOUT=10
+CAMPUS_SSO_USERNAME_FIELD=username
+CAMPUS_SSO_PASSWORD_FIELD=password
+CAMPUS_SSO_AUTO_CREATE=false
+CAMPUS_SSO_DEFAULT_ROLE=uploader
+```
+
+- `CAMPUS_SSO_API_KEY`: wajib; dikirim ke endpoint SSO lewat header `X-API-Key`. Bila kosong atau ditolak endpoint SSO, `POST /api/auth/sso-login` mengembalikan `503`.
+- `CAMPUS_SSO_AUTO_CREATE=false`: akun kampus harus sudah terdaftar di tabel `users` (email/NIP sama). `true`: user lokal dibuat otomatis dengan role `CAMPUS_SSO_DEFAULT_ROLE` (`manager`/`uploader`/`qc`/`sbap`).
+- `CAMPUS_SSO_USERNAME_FIELD` / `CAMPUS_SSO_PASSWORD_FIELD`: nama field body yang dikirim ke SSO kampus, ubah bila endpoint kampus memakai nama lain (mis. `email`).
+- Password kampus dan API key tidak pernah disimpan atau ditulis ke log.
+
 ---
 
 ## 🚀 Deployment
 
 ### Production Checklist
 
-- [ ] Set `APP_ENV=production`
-- [ ] Set `APP_DEBUG=false`
-- [ ] Set `SANCTUM_TOKEN_EXPIRATION` (default: 1440 minutes = 24h)
-- [ ] Configure `CORS_ALLOWED_ORIGINS`
+- [ ] Set `APP_ENV=production` dan `APP_DEBUG=false`
+- [ ] Set `APP_KEY`, `APP_URL`, `SESSION_DOMAIN`, `SESSION_SECURE_COOKIE=true`, `SESSION_SAME_SITE`
+- [ ] Configure `CORS_ALLOWED_ORIGINS` dan `SANCTUM_STATEFUL_DOMAINS`
+- [ ] Set `LOG_CHANNEL=stderr` dan `LOG_LEVEL=warning` (atau centralized logging)
+- [ ] Siapkan secret store: `R2_*`, `R2_BACKUP_*` (bucket/kredensial terpisah), `BACKUP_ARCHIVE_PASSWORD`, `CAMPUS_SSO_API_KEY` (bila login SSO dipakai)
+- [ ] Verifikasi MySQL TLS (`MYSQL_ATTR_SSL_CA`, verifikasi sertifikat) dan `SHOW GRANTS` user aplikasi
 - [ ] Run migrations: `php artisan migrate --force`
 - [ ] Clear caches:
     ```bash
@@ -336,10 +390,14 @@ LOGIN_CLEANUP_AFTER_MINUTES=10
     php artisan route:cache
     php artisan view:cache
     ```
-- [ ] Set up SSL/HTTPS
-- [ ] Set up database backups — lihat [`docs/backup-restore-guide.md`](docs/backup-restore-guide.md)
-- [ ] Pasang cron scheduler: `* * * * * cd /path/apps/api && php artisan schedule:run`
-- [ ] Monitor audit logs
+- [ ] Set up SSL/HTTPS dan verifikasi header/TLS di edge
+- [ ] Verifikasi backup dan restore — lihat [`docs/backup-restore-guide.md`](docs/backup-restore-guide.md)
+- [ ] Pastikan scheduler berjalan (Render Cron Job/cron eksternal): `php artisan schedule:run` tiap menit; jangan aktifkan scheduler container ganda
+- [ ] Tidak menggunakan `MAIL_MAILER=log` di production
+- [ ] Monitoring eksternal/uptime alert dan review audit log — lihat [`docs/operational-security-guide.md`](docs/operational-security-guide.md)
+
+Catatan: dokumen ini tidak menyatakan production sudah siap. Status verifikasi
+manual production ada di `docs/operational-security-guide.md` dan laporan Phase 7.
 
 ---
 
@@ -355,12 +413,10 @@ For questions or issues:
 
 ## ✅ Status
 
-**Production Ready** ✅
+**Belum dinyatakan Production Ready.**
 
-- All tests passing
-- Security features implemented
-- Documentation complete
-- Performance optimized
-- Token-based auth (stateless)
+- Implementasi memakai Laravel Sanctum session-based (cookie + CSRF), bukan Bearer Token/stateless.
+- Remediasi keamanan Phase 7 Batch 0–6 telah diterapkan di repository; verifikasi manual production (Render, R2, MySQL, GitHub, monitoring, akses) masih diperlukan.
+- Lihat `docs/operational-security-guide.md` untuk prosedur dan checklist verifikasi manual.
 
-**Last Updated:** 2026-07-28
+**Last Updated:** 2026-12-21

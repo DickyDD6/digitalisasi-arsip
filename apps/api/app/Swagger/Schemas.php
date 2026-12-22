@@ -66,6 +66,16 @@ use OpenApi\Attributes as OA;
 )]
 
 #[OA\Schema(
+    schema: 'SsoLoginRequest',
+    required: ['username', 'password'],
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'username', type: 'string', description: 'Username atau email akun SSO kampus', example: 'nama@unpas.ac.id'),
+        new OA\Property(property: 'password', type: 'string', format: 'password', description: 'Password akun SSO kampus', example: 'password'),
+    ]
+)]
+
+#[OA\Schema(
     schema: 'LoginResponse',
     type: 'object',
     properties: [
@@ -262,7 +272,7 @@ use OpenApi\Attributes as OA;
     type: 'object',
     properties: [
         new OA\Property(property: 'status', type: 'string', enum: ['terverifikasi', 'tidak terverifikasi'], description: 'Status verifikasi. Gunakan nilai enum persis (huruf kecil, spasi). Tidak menerima nilai `menunggu verifikasi`.', example: 'terverifikasi'),
-        new OA\Property(property: 'verification_note', type: 'string', maxLength: 500, nullable: true, description: 'Catatan verifikasi (opsional, disarankan jika ditolak)', example: 'Format dokumen tidak sesuai standar.'),
+        new OA\Property(property: 'verification_note', type: 'string', maxLength: 500, nullable: true, description: 'Catatan verifikasi. Wajib diisi dan tidak boleh kosong/hanya spasi jika status "tidak terverifikasi"; opsional jika status "terverifikasi".', example: 'Format dokumen tidak sesuai standar.'),
     ]
 )]
 
@@ -526,8 +536,8 @@ use OpenApi\Attributes as OA;
                 type: 'object',
                 required: ['key', 'value'],
                 properties: [
-                    new OA\Property(property: 'key', type: 'string', example: 'max_upload_size_mb'),
-                    new OA\Property(property: 'value', type: 'string', example: '15'),
+                    new OA\Property(property: 'key', type: 'string', description: 'Key unik yang terdaftar di system_settings', example: 'max_upload_size_mb'),
+                    new OA\Property(property: 'value', type: 'string', description: 'Nilai sesuai tipe key; max_upload_size_mb 1-100, allowed_file_types token pdf/jpg/jpeg/png, app_name maks. 100 karakter, notification_email_enabled true/false/1/0', example: '15'),
                 ]
             )
         ),
@@ -662,6 +672,117 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'end_date', type: 'string', example: '2026-08-18'),
             ]
         ),
+    ]
+)]
+
+// ============================================================
+// Backup & Restore Verification Schemas
+// ============================================================
+
+#[OA\Schema(
+    schema: 'Backup',
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'id', type: 'integer', example: 12),
+        new OA\Property(property: 'filename', type: 'string', example: 'backup_2026-12-21_020000.sql.gz'),
+        new OA\Property(property: 'disk', type: 'string', example: 'r2_backup'),
+        new OA\Property(property: 'status', type: 'string', enum: ['running', 'completed', 'failed'], example: 'completed'),
+        new OA\Property(property: 'size_bytes', type: 'integer', example: 1048576),
+        new OA\Property(property: 'size_for_humans', type: 'string', example: '1 MB'),
+        new OA\Property(property: 'checksum', type: 'string', nullable: true, example: 'a1b2c3d4e5f6'),
+        new OA\Property(property: 'file_count', type: 'integer', example: 120),
+        new OA\Property(property: 'files_skipped', type: 'integer', example: 3),
+        new OA\Property(property: 'has_config_backup', type: 'boolean', example: true),
+        new OA\Property(property: 'metadata', type: 'object', nullable: true, example: ['tables' => 24]),
+        new OA\Property(property: 'error_message', type: 'string', nullable: true, example: null),
+        new OA\Property(property: 'finished_at', type: 'string', format: 'date-time', nullable: true, example: '2026-12-21T02:00:45.000000Z'),
+        new OA\Property(property: 'duration_seconds', type: 'integer', nullable: true, example: 45),
+        new OA\Property(
+            property: 'triggered_by',
+            type: 'object',
+            nullable: true,
+            properties: [
+                new OA\Property(property: 'id', type: 'integer', example: 1),
+                new OA\Property(property: 'name', type: 'string', example: 'Manager User'),
+            ]
+        ),
+        new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true, example: '2026-12-21T02:00:00.000000Z'),
+    ]
+)]
+
+#[OA\Schema(
+    schema: 'BackupVerification',
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'id', type: 'integer', example: 7),
+        new OA\Property(property: 'status', type: 'string', enum: ['passed', 'failed'], example: 'passed'),
+        new OA\Property(property: 'message', type: 'string', nullable: true, example: 'Verifikasi restore berhasil.'),
+        new OA\Property(property: 'row_counts', type: 'object', nullable: true, example: ['documents' => 240, 'users' => 18]),
+        new OA\Property(property: 'duration_seconds', type: 'number', format: 'float', nullable: true, example: 12.5),
+        new OA\Property(
+            property: 'backup',
+            type: 'object',
+            nullable: true,
+            properties: [
+                new OA\Property(property: 'id', type: 'integer', example: 12),
+                new OA\Property(property: 'filename', type: 'string', example: 'backup_2026-12-21_020000.sql.gz'),
+                new OA\Property(property: 'finished_at', type: 'string', format: 'date-time', nullable: true, example: '2026-12-21T02:00:45.000000Z'),
+            ]
+        ),
+        new OA\Property(
+            property: 'triggered_by',
+            type: 'object',
+            nullable: true,
+            properties: [
+                new OA\Property(property: 'id', type: 'integer', example: 1),
+                new OA\Property(property: 'name', type: 'string', example: 'Manager User'),
+            ]
+        ),
+        new OA\Property(property: 'created_at', type: 'string', format: 'date-time', nullable: true, example: '2026-12-21T02:01:00.000000Z'),
+    ]
+)]
+
+#[OA\Schema(
+    schema: 'BackupSettings',
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'retention_days', type: 'integer', example: 14),
+        new OA\Property(property: 'schedule_at', type: 'string', example: '02:00'),
+        new OA\Property(property: 'disk', type: 'string', example: 'r2_backup'),
+        new OA\Property(property: 'disk_configured', type: 'boolean', example: true),
+        new OA\Property(property: 'fallback_mode', type: 'boolean', example: false),
+        new OA\Property(property: 'backup_bucket', type: 'string', nullable: true, example: 'arsip-backup'),
+        new OA\Property(property: 'include_files', type: 'boolean', example: true),
+        new OA\Property(property: 'include_env', type: 'boolean', example: true),
+    ]
+)]
+
+#[OA\Schema(
+    schema: 'BackupListResponse',
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'message', type: 'string', example: 'Riwayat backup berhasil diambil.'),
+        new OA\Property(property: 'data', type: 'array', items: new OA\Items(ref: '#/components/schemas/Backup')),
+        new OA\Property(property: 'meta', ref: '#/components/schemas/PaginationMeta'),
+        new OA\Property(property: 'settings', ref: '#/components/schemas/BackupSettings'),
+    ]
+)]
+
+#[OA\Schema(
+    schema: 'BackupResponse',
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'message', type: 'string', example: 'Backup berhasil dibuat.'),
+        new OA\Property(property: 'data', ref: '#/components/schemas/Backup'),
+    ]
+)]
+
+#[OA\Schema(
+    schema: 'BackupVerificationResponse',
+    type: 'object',
+    properties: [
+        new OA\Property(property: 'message', type: 'string', example: 'Backup berhasil diverifikasi.'),
+        new OA\Property(property: 'data', ref: '#/components/schemas/BackupVerification', nullable: true),
     ]
 )]
 

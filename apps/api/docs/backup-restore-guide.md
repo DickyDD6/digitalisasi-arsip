@@ -39,6 +39,9 @@ Lakukan sekarang, jangan saat data sudah hilang:
 
 > Backup yang belum pernah diuji restore belum bisa disebut backup.
 
+Untuk prosedur akses, rotasi secret, penanganan kegagalan backup, dan respons
+insiden, lihat `docs/operational-security-guide.md`.
+
 ---
 
 ## 3. Menemukan dan mengambil file backup
@@ -389,11 +392,17 @@ Catatan teknis:
 
 - Tabel yang dibandingkan diatur `backup.verify_tables` (default `users`,
   `documents`, `notifications`, `audit_logs`). Tambahkan bila ada tabel inti lain.
-- **MySQL**: perlu izin `CREATE DATABASE` karena verifikasi membuat
-  `arsip_verify_<random>` lalu menghapusnya. **SQLite**: memakai file database
-  sementara. Driver lain (mis. PostgreSQL) belum didukung dan akan gagal dengan
-  pesan jelas.
+- **MySQL**: verifikasi membuat database sementara `arsip_verify_<random>` lalu
+  menghapusnya (memakai kredensial koneksi database aplikasi). Kebutuhan privilege:
+  user verifikasi memerlukan `CREATE DATABASE` dan `DROP DATABASE` hanya untuk
+  database sementara tersebut. Jangan memberi `SUPER`, `GRANT OPTION`, atau hak
+  lintas database. Untuk production, dokumentasikan `SHOW GRANTS` user aplikasi,
+  gunakan user verifikasi terpisah bila tersedia, atau jalankan `backup:verify` di
+  staging. **SQLite**: memakai file database sementara. Driver lain (mis.
+  PostgreSQL) belum didukung dan akan gagal dengan pesan jelas.
 - Verifikasi tidak mengubah database aktif maupun objek backup di bucket.
+- Lihat `docs/operational-security-guide.md` bagian 6 untuk verifikasi privilege
+  database dan MySQL TLS.
 
 Untuk menjalankannya berkala, pilih jam di luar backup harian (mis. Senin 04:00)
 dan pakai exit code-nya untuk alerting:
@@ -401,6 +410,26 @@ dan pakai exit code-nya untuk alerting:
 ```cron
 0 4 * * 1 cd /path/ke/apps/api && php artisan backup:verify --no-notify || /usr/local/bin/kirim-alert
 ```
+
+### 8.8 Scheduler di container Render (NEEDS MANUAL VERIFICATION)
+
+Container menyediakan program supervisord `scheduler` (`php artisan schedule:work`)
+untuk menjalankan `backup:run`, `backup:prune`, dan `backup:health`. Program ini
+sengaja `autostart=false` agar tidak berjalan ganda dengan cron eksternal yang
+mungkin sudah aktif di Render.
+
+Status cron eksternal di Render belum dapat diverifikasi dari repository. Sebelum
+mengaktifkan program `scheduler`, pastikan tidak ada cron/worker eksternal yang
+menjalankan `schedule:run`. Jika tidak ada, aktifkan dari console container:
+
+```bash
+supervisorctl -c /etc/supervisord.conf start scheduler
+```
+
+Catatan: Render Web Service free dapat tidur saat tidak ada trafik, sehingga
+scheduler di dalam container web bukan pengganti Render Cron Job yang terkelola.
+Untuk production, verifikasi apakah Render Cron Job atau cron eksternal sudah
+menjalankan `php artisan schedule:run` setiap menit.
 
 ---
 
@@ -417,7 +446,7 @@ dan pakai exit code-nya untuk alerting:
 | File `.enc` tidak bisa didekripsi | Password salah atau `APP_KEY` berbeda | Gunakan password asli saat backup dibuat; `openssl_decrypt` mengembalikan `false` bila tag tidak cocok |
 | `backup:verify`: "Checksum tidak cocok" | Objek backup rusak atau terunggah sebagian | Jalankan `backup:run` untuk membuat backup baru dan periksa bucket; jangan andalkan salinan lama |
 | `backup:verify`: "Jumlah baris tidak cocok" | Backup lebih lama dari perubahan data terakhir, atau restore tidak lengkap | Verifikasi backup terbaru; bila tetap beda, periksa log dan ulangi restore manual di bagian 4 |
-| `backup:verify`: "Access denied ... CREATE DATABASE" | User database tidak punya izin membuat database sementara | Beri izin `CREATE`/`DROP` pada user tersebut, atau jalankan verifikasi di staging |
+| `backup:verify`: gagal mengakses database sementara | User database tidak punya izin membuat database sementara atau koneksi database gagal | Jangan memberi `CREATE`/`DROP` luas ke user aplikasi tanpa persetujuan DBA. Konfirmasi `SHOW GRANTS`, gunakan user verifikasi terbatas, atau jalankan verifikasi di staging. Detail error ada di log server |
 | `backup:verify`: driver tidak didukung | Koneksi bukan MySQL/SQLite | Gunakan MySQL atau SQLite untuk verifikasi otomatis |
 
 ---

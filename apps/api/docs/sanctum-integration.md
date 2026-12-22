@@ -1,314 +1,169 @@
-# Laravel Sanctum Token-Based API - Frontend Integration Guide
+# Integrasi Frontend — Autentikasi Session Laravel Sanctum
 
-## Overview
+Versi dokumen: 2.0 (20 Desember 2026)
+Status implementasi: **session-based (cookie) authentication**, bukan Bearer Token.
 
-API ini menggunakan **Laravel Sanctum Token-Based Authentication** dengan **Bearer Token**. Ini adalah pendekatan stateless yang cocok untuk cross-domain SPA, mobile apps, dan third-party integrations.
+Dokumen ini menggantikan versi lama yang menyebut Bearer Token, stateless API, dan
+penyimpanan token di `localStorage`. Implementasi aktual memakai Laravel Sanctum
+dengan guard `web`, session cookie, dan CSRF protection.
 
-## Architecture
+---
+
+## 1. Ringkasan arsitektur
+
+- API menggunakan `$middleware->statefulApi()` (`bootstrap/app.php`) sehingga
+  request dari domain stateful (`SANCTUM_STATEFUL_DOMAINS`) memakai session cookie.
+- Autentikasi memakai guard `web` (`config/sanctum.php`: `'guard' => ['web']`).
+- Login **tidak** mengeluarkan Bearer Token. Response login hanya berisi data user.
+- Session disimpan di database (`SESSION_DRIVER=database`) dengan cookie
+  `HttpOnly`, `SameSite`, dan `Secure` pada production.
+- Setiap request tulis (POST/PUT/PATCH/DELETE) harus menyertakan header
+  `X-XSRF-TOKEN` dari cookie `XSRF-TOKEN`.
+- Endpoint API dilindungi middleware `auth:sanctum` (stateful session).
 
 ```mermaid
 sequenceDiagram
-    participant Frontend
+    participant Dashboard
     participant API
-    participant Database
+    participant DB
 
-    Frontend->>API: POST /auth/login (email, password)
-    API->>Database: Verify credentials
-    Database-->>API: User data
-    API-->>Frontend: { token, token_type, expires_in, user }
-
-    Note over Frontend: Simpan token di localStorage/memory
-
-    Frontend->>API: GET /auth/me (Authorization: Bearer <token>)
-    API-->>Frontend: User data
-
-    Frontend->>API: GET /documents (Authorization: Bearer <token>)
-    API-->>Frontend: Documents data
-
-    Frontend->>API: POST /auth/logout (Authorization: Bearer <token>)
-    API-->>Frontend: Token revoked
-```
-
-## Key Concepts
-
-### 1. Bearer Token
-
-- Token diberikan saat login, dikirim via `Authorization` header
-- Tidak menggunakan cookies atau session
-- Setiap request harus menyertakan token
-
-### 2. Stateless API
-
-- Server tidak menyimpan session
-- Semua informasi auth ada di token
-- Cross-domain friendly — tidak ada masalah CORS cookies
-
-### 3. Token Lifecycle
-
-- **Created:** Saat login berhasil
-- **Expires:** Setelah 24 jam (configurable)
-- **Revoked:** Saat logout atau logout-all
-
----
-
-## Setup Instructions
-
-### Step 1: Configure Axios/Fetch
-
-#### Using Axios (Recommended)
-
-```javascript
-import axios from "axios";
-
-const api = axios.create({
-    baseURL: "http://localhost:8000/api",
-    headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-    },
-});
-
-// Interceptor untuk auto-include Bearer Token
-api.interceptors.request.use((config) => {
-    const token = localStorage.getItem("auth_token");
-    if (token) {
-        config.headers["Authorization"] = `Bearer ${token}`;
-    }
-    return config;
-});
-
-// Interceptor untuk handle 401 (token expired/invalid)
-api.interceptors.response.use(
-    (response) => response,
-    (error) => {
-        if (error.response?.status === 401) {
-            localStorage.removeItem("auth_token");
-            window.location.href = "/login";
-        }
-        return Promise.reject(error);
-    },
-);
-
-export default api;
-```
-
-#### Using Fetch
-
-```javascript
-// Helper for authenticated fetch
-async function apiFetch(url, options = {}) {
-    const token = localStorage.getItem("auth_token");
-
-    const response = await fetch(`http://localhost:8000/api${url}`, {
-        ...options,
-        headers: {
-            Accept: "application/json",
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            ...options.headers,
-        },
-    });
-
-    if (response.status === 401) {
-        localStorage.removeItem("auth_token");
-        window.location.href = "/login";
-    }
-
-    return response;
-}
+    Dashboard->>API: GET /sanctum/csrf-cookie
+    API-->>Dashboard: Set-Cookie XSRF-TOKEN + session
+    Dashboard->>API: POST /api/auth/login (email, password) + cookie + X-XSRF-TOKEN
+    API->>DB: Verifikasi kredensial
+    API-->>Dashboard: 200 { message, data: user } + cookie session baru
+    Dashboard->>API: GET /api/documents (cookie session)
+    API-->>Dashboard: Data sesuai role/policy
+    Dashboard->>API: POST /api/auth/logout + X-XSRF-TOKEN
+    API-->>Dashboard: 200 session di-invalidate
 ```
 
 ---
 
-### Step 2: Login Flow
+## 2. Konfigurasi environment
 
-```javascript
-// Login — mendapat Bearer Token
-async function login(email, password) {
-    try {
-        const response = await api.post("/auth/login", { email, password });
-
-        const { token, token_type, expires_in } = response.data.data;
-
-        // Simpan token
-        localStorage.setItem("auth_token", token);
-
-        // Optional: simpan expiration time
-        const expiresAt = Date.now() + expires_in * 1000;
-        localStorage.setItem("token_expires_at", expiresAt);
-
-        console.log("Login berhasil:", response.data.data.user);
-        return response.data;
-    } catch (error) {
-        console.error("Login gagal:", error.response?.data);
-        throw error;
-    }
-}
-
-// Check if authenticated
-async function getCurrentUser() {
-    try {
-        const response = await api.get("/auth/me");
-        return response.data.data;
-    } catch (error) {
-        return null; // Not authenticated
-    }
-}
-
-// Logout (current device)
-async function logout() {
-    try {
-        await api.post("/auth/logout");
-    } catch (error) {
-        console.error("Logout error:", error);
-    } finally {
-        localStorage.removeItem("auth_token");
-        localStorage.removeItem("token_expires_at");
-    }
-}
-
-// Logout all devices
-async function logoutAll() {
-    try {
-        await api.post("/auth/logout-all");
-    } catch (error) {
-        console.error("Logout all error:", error);
-    } finally {
-        localStorage.removeItem("auth_token");
-        localStorage.removeItem("token_expires_at");
-    }
-}
-```
-
----
-
-### Step 3: Making Authenticated Requests
-
-```javascript
-// Semua request authenticated via Authorization header (auto by interceptor)
-
-// Get documents
-async function getDocuments(params = {}) {
-    const response = await api.get("/documents", { params });
-    return response.data;
-}
-
-// Upload document
-async function uploadDocument(formData) {
-    const response = await api.post("/documents", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-    });
-    return response.data;
-}
-
-// Get users (manager only)
-async function getUsers(params = {}) {
-    const response = await api.get("/users", { params });
-    return response.data;
-}
-```
-
----
-
-## Environment Variables
-
-### Backend (.env)
+### Backend (`apps/api/.env`)
 
 ```env
-APP_URL=http://localhost:8000
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://api.example.com
 
-# Token expiration in minutes (default: 1440 = 24 hours)
-SANCTUM_TOKEN_EXPIRATION=1440
+SESSION_DRIVER=database
+SESSION_DOMAIN=.example.com
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=none
+SESSION_HTTP_ONLY=true
 
-# CORS - allowed frontend origins
-CORS_ALLOWED_ORIGINS=http://localhost:3000
+SANCTUM_STATEFUL_DOMAINS=dashboard.example.com
+CORS_ALLOWED_ORIGINS=https://dashboard.example.com
 ```
 
-### Frontend (.env)
+Catatan:
 
-```env
-VITE_API_URL=http://localhost:8000/api
-```
+- `SameSite=none` + `Secure=true` diperlukan bila dashboard dan API berbeda site.
+  Bila keduanya satu site, gunakan `SameSite=lax`.
+- `SANCTUM_STATEFUL_DOMAINS` berisi host dashboard (tanpa skema), dipisahkan koma.
+- `CORS_ALLOWED_ORIGINS` berisi origin lengkap dengan skema.
+- Nilai production harus diverifikasi di dashboard Render; nilai di repository
+  tidak membuktikan nilai aktual production.
 
----
+### Frontend (`apps/dashboard`)
 
-## Login Response Format
-
-```json
-{
-    "message": "Login berhasil.",
-    "data": {
-        "user": {
-            "id": 1,
-            "name": "Admin Manager",
-            "email": "manager@example.com",
-            "role": "manager"
-        },
-        "token": "1|abc123def456...",
-        "token_type": "Bearer",
-        "expires_in": 86400
-    }
-}
-```
+Request harus mengirim cookie (`credentials: "include"` pada `fetch` / `withCredentials: true`
+pada axios). Tidak ada token yang disimpan di `localStorage`.
 
 ---
 
-## Troubleshooting
+## 3. Alur autentikasi
 
-### Issue: "Unauthenticated" on protected routes
+1. **Ambil CSRF cookie** — `GET /sanctum/csrf-cookie` (cookie `XSRF-TOKEN`).
+2. **Login** — `POST /api/auth/login` dengan `email`, `password`, cookie, dan header
+   `X-XSRF-TOKEN`. Server memverifikasi kredensial, meregenerasi session ID, dan
+   menyimpan audit log login.
+3. **Request terautentikasi** — sertakan cookie session; untuk request tulis sertakan
+   `X-XSRF-TOKEN`.
+4. **Logout** — `POST /api/auth/logout`; server logout guard `web`, meng-invalidate
+   session, meregenerasi CSRF token, dan mencatat audit log.
+5. **Ganti password** — session aktif dicabut; user perlu login ulang.
 
-**Solution:**
-
-1. Pastikan header `Authorization: Bearer <token>` disertakan
-2. Cek apakah token sudah expired (24 jam)
-3. Cek apakah token sudah di-revoke (logout)
-
-### Issue: CORS errors
-
-**Solution:**
-
-1. Pastikan `CORS_ALLOWED_ORIGINS` di backend `.env` include domain frontend
-2. Check `config/cors.php`
-
-### Issue: Token expired
-
-**Solution:**
-
-1. Implement auto-refresh: redirect ke login page saat 401
-2. Simpan `expires_in` dan cek sebelum request
+Kegagalan login yang berulang tunduk pada rate limit IP dan lockout akun
+(`config/login-security.php`). Respons 401 untuk API berupa JSON
+`{"message": "Unauthenticated. Please login first."}`.
 
 ---
 
-## Security Best Practices
+## 4. Role dan otorisasi
 
-1. ✅ Always use HTTPS in production
-2. ✅ Store token securely (httpOnly cookie or secure storage)
-3. ✅ Implement token expiration check on frontend
-4. ✅ Handle 401 responses gracefully (redirect to login)
-5. ✅ Use `logout-all` for security emergencies
-6. ✅ Don't expose token in URLs or logs
+| Role | Kewenangan utama |
+|---|---|
+| Manager | Manajemen user, semua dokumen, audit log, laporan, pengaturan sistem, backup |
+| QC | Melihat dan memverifikasi/menolak dokumen pending |
+| Uploader | Upload, melihat, memperbarui, menghapus dokumen miliknya |
+| SBAP | Melihat dan mengunduh dokumen berstatus terverifikasi |
+
+Kontrol otorisasi utama ada di backend (policy + query scoping):
+
+- `DocumentPolicy`: akses berdasarkan role, kepemilikan (`uploaded_by`), dan status.
+- Uploader hanya melihat/mengubah dokumen miliknya; SBAP hanya dokumen terverifikasi.
+- Bulk operation memeriksa izin setiap item.
+- `UserPolicy`, `AuditLogPolicy`, `BackupPolicy`, dan policy laporan membatasi aksi
+  Manager sesuai kewenangan.
+- Script `AuthGuard`/penyembunyian menu di dashboard hanya kontrol UX, bukan batas
+  keamanan. API tetap menolak akses tidak sah.
+
+### Alur verifikasi QC/Manager
+
+1. Uploader mengunggah dokumen → status pending, tercatat di audit log.
+2. QC/Manager melihat antrean pending dan memanggil `PATCH /api/documents/{id}/verify`.
+3. Approve → status terverifikasi; reject → wajib menyertakan alasan penolakan.
+4. Perubahan status membuat notifikasi dan audit log. SBAP baru dapat mengakses
+   dokumen setelah berstatus terverifikasi.
 
 ---
 
-## Migration Checklist for Frontend (dari Cookie ke Token)
+## 5. Alur dokumen, storage, dan backup
 
-- [ ] Hapus `withCredentials: true` dari axios config
-- [ ] Hapus CSRF cookie request (`/csrf-cookie`)
-- [ ] Hapus header `X-XSRF-TOKEN` dari requests
-- [ ] Tambah interceptor untuk `Authorization: Bearer <token>`
-- [ ] Simpan token dari login response ke localStorage
-- [ ] Handle 401 response (redirect ke login)
-- [ ] Implementasi `logout-all` di UI (opsional)
-- [ ] Test login → authenticated request → logout flow
+- **Upload**: validasi tipe/ukuran di `UploadDocumentRequest`, file disimpan pada
+  disk `FILESYSTEM_DISK` (production: `r2`), metadata disimpan di database, dan
+  audit log dibuat.
+- **Download/view**: `DocumentDownloadController` memeriksa policy, mengambil file
+  dari storage, lalu streaming ke klien. Header `Cache-Control: private, no-store`
+  dan `Content-Disposition` memakai nama file yang disanitasi.
+- **Export CSV**: sel dinetralisasi terhadap formula injection.
+- **Backup**: `php artisan backup:run` membuat dump database + file baru + `.env`
+  terenkripsi ke disk `r2_backup`, lalu `backup:prune` dan `backup:health`
+  dijadwalkan di `routes/console.php`. Lihat `docs/backup-restore-guide.md`.
 
 ---
 
-## Benefits (Token vs Cookie)
+## 6. Security headers, CORS, dan error handling
 
-| Aspect       |   Cookie (Before)    |    Token (Now)     |
-| ------------ | :------------------: | :----------------: |
-| Cross-Domain |     ❌ Kompleks      |     ✅ Simple      |
-| Mobile App   |       ❌ Sulit       |      ✅ Mudah      |
-| Stateless    | ❌ Session di server | ✅ Fully stateless |
-| CSRF         |    ❌ Perlu token    |   ✅ Tidak perlu   |
-| Multi-Device |     ❌ 1 session     | ✅ Multiple tokens |
+- Middleware `SecurityHeaders` menambahkan `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, dan
+  `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
+- CORS hanya mengizinkan origin di `CORS_ALLOWED_ORIGINS` dengan credentials aktif.
+- `bootstrap/app.php` mengembalikan JSON seragam untuk 401, 403, 404, dan 422 di
+  route `api/*`. Detail internal tidak dikirim saat `APP_DEBUG=false`.
+- Log aplikasi diredaksi oleh `App\Logging\RedactSensitiveData` (password, token,
+  cookie, session, secret).
+
+---
+
+## 7. Troubleshooting
+
+- **419 CSRF token mismatch**: ambil ulang `/sanctum/csrf-cookie`, pastikan cookie
+  dan `X-XSRF-TOKEN` sama serta `SANCTUM_STATEFUL_DOMAINS` benar.
+- **401 Unauthenticated**: cookie session tidak terkirim (periksa credentials/CORS)
+  atau session kedaluwarsa/logout.
+- **CORS error**: periksa `CORS_ALLOWED_ORIGINS` dan `supports_credentials`.
+- **Cookie tidak tersimpan**: production wajib HTTPS, `SESSION_SECURE_COOKIE=true`,
+  dan `SESSION_DOMAIN` sesuai domain dashboard/API.
+
+---
+
+## 8. Yang tidak diimplementasikan
+
+Dokumen ini tidak mengklaim fitur berikut sebagai aktif karena belum
+diimplementasikan atau belum diverifikasi: Bearer Token API, autentikasi stateless,
+penyimpanan token di `localStorage`, SSO kampus, MFA, dan OAuth pihak ketiga.
