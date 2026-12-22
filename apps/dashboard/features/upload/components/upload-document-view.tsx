@@ -80,8 +80,12 @@ export function UploadDocumentView() {
       router.push(user?.role === "manager" ? "/manage-archive" : "/document-list");
     } catch (err) {
       if (isAxiosError(err)) {
+        const data = err.response?.data as
+          | { message?: string; errors?: { duplicate?: string[] } }
+          | undefined;
         const message =
-          err.response?.data?.message ||
+          data?.errors?.duplicate?.[0] ||
+          data?.message ||
           "Gagal mengunggah dokumen. Silakan periksa kembali metadata input Anda.";
         toast.error("Gagal Mengunggah", {
           description: message,

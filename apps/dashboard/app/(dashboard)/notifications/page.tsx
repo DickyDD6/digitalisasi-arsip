@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { notificationQueries } from "@/features/notifications/queries/notifications.queries";
 import { notificationsService } from "@/features/notifications/services/notifications.service";
 import { formatRelativeTime } from "@/features/notifications/lib/relative-time";
+import { safeInternalPath } from "@/shared/lib/safe-internal-path";
 import {
   NOTIFICATION_BADGE_CLASSES,
   NOTIFICATION_LABELS,
@@ -216,7 +217,9 @@ export default function NotificationsPage() {
                             size="sm"
                             onClick={() => {
                               if (!item.read_at) markAsRead.mutate(item.id);
-                              router.push(item.action_url as string);
+                              router.push(
+                                safeInternalPath(item.action_url, "/notifications"),
+                              );
                             }}
                             className="h-auto p-0 text-[11px] text-[#155DFC] font-medium"
                           >

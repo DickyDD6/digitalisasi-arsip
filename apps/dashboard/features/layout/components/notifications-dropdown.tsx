@@ -22,6 +22,7 @@ import {
   type NotificationItem,
 } from "@/features/notifications/services/notifications.service";
 import { formatRelativeTime } from "@/features/notifications/lib/relative-time";
+import { safeInternalPath } from "@/shared/lib/safe-internal-path";
 import { NotificationIcon } from "@/features/notifications/lib/notification-visuals";
 
 export function NotificationsDropdown() {
@@ -53,7 +54,7 @@ export function NotificationsDropdown() {
       markAsRead.mutate(item.id);
     }
 
-    router.push(item.action_url ?? "/notifications");
+    router.push(safeInternalPath(item.action_url, "/notifications"));
   };
 
   return (
